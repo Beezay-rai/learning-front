@@ -27,7 +27,7 @@ import {
 export const TOKEN = {
   radius: 12,
   handleColor: "#6366f1",
-  handleSize: 9,
+  handleSize: 16,
   labelColor: "#0f172a",
   subColor: "#64748b",
   cardBg: "#ffffff",
@@ -43,6 +43,13 @@ export const PARALLEL_MIN_WIDTH = 500;
 export const PARALLEL_MIN_HEIGHT = 320;
 export const PARALLEL_HEADER_HEIGHT = 92;
 
+/** Draggable dot under the header: dropping a node on it pulls the node inside */
+export const PARALLEL_BRANCH_HANDLE = "parallel-branches";
+/** Invisible anchor at the bottom of the container that branch arrows leave from */
+export const PARALLEL_BRANCH_ANCHOR = "parallel-branch-anchor";
+/** Bottom-edge inlet of a node that sits inside a Parallel container */
+export const PARALLEL_CHILD_IN = "parallel-child-in";
+
 /* ── State-type palettes (per-container theme) ────────────── */
 export const STATE_PALETTE = {
   Task: { bg: "#eff6ff", border: "#bfdbfe", text: "#1d4ed8", accent: "#3b82f6" },
@@ -53,6 +60,8 @@ export const STATE_PALETTE = {
   Pass: { bg: "#f8fafc", border: "#e2e8f0", text: "#475569", accent: "#64748b" },
   Succeed: { bg: "#f0fdf4", border: "#86efac", text: "#15803d", accent: "#16a34a" },
   Fail: { bg: "#fff1f2", border: "#fecdd3", text: "#b91c1c", accent: "#ef4444" },
+  Start: { bg: "#f0fdf4", border: "#86efac", text: "#15803d", accent: "#16a34a" },
+  End: { bg: "#f8fafc", border: "#e2e8f0", text: "#475569", accent: "#64748b" },
 } as const;
 
 export type StateType = keyof typeof STATE_PALETTE;
@@ -67,6 +76,8 @@ export const NODE_ICONS: Record<StateType, LucideIcon> = {
   Pass: ArrowRight,
   Succeed: CheckCircle2,
   Fail: XCircle,
+  Start: CheckCircle2,
+  End: XCircle,
 };
 
 /* ── Type label + short tagline used when a node has none ─── */
@@ -79,6 +90,8 @@ export const NODE_META: Record<StateType, { label: string; tagline: string }> = 
   Pass: { label: "Pass", tagline: "Pass input through to output" },
   Succeed: { label: "Succeed", tagline: "End the workflow successfully" },
   Fail: { label: "Fail", tagline: "End the workflow with an error" },
+  Start: { label: "Start", tagline: "Workflow entry point" },
+  End: { label: "End", tagline: "Workflow termination point" },
 };
 
 /* ═══════════════════════════════════════════════════════════
@@ -269,6 +282,9 @@ interface CardProps {
 
 function StateCard({ id, selected, type, data, extraSourceHandles }: CardProps) {
   const p = STATE_PALETTE[type];
+  const nested = useStore((store) =>
+    Boolean(store.nodes.find((node) => node.id === id)?.parentId)
+  );
   const Icon = NODE_ICONS[type];
   const meta = NODE_META[type];
   const details = getDetails(type, data);
@@ -287,7 +303,6 @@ function StateCard({ id, selected, type, data, extraSourceHandles }: CardProps) 
         border: selected ? `2px solid ${p.accent}` : `1.5px solid ${p.border}`,
         borderRadius: TOKEN.radius,
         boxShadow: selected ? TOKEN.cardShadowSelected : TOKEN.cardShadow,
-        overflow: "hidden",
         cursor: "grab",
         userSelect: "none",
         fontFamily: TOKEN.font,
@@ -308,6 +323,8 @@ function StateCard({ id, selected, type, data, extraSourceHandles }: CardProps) 
           padding: "7px 10px",
           background: p.bg,
           borderBottom: `1px solid ${p.border}`,
+          // rounds the header itself — the card must not clip its handles
+          borderRadius: `${TOKEN.radius}px ${TOKEN.radius}px 0 0`,
         }}
       >
         <span
@@ -408,6 +425,16 @@ function StateCard({ id, selected, type, data, extraSourceHandles }: CardProps) 
         style={{ ...hStyle, background: p.accent }}
       />
 
+      {/* branch arrows from the parallel container enter at the bottom edge */}
+      {nested && (
+        <Handle
+          id={PARALLEL_CHILD_IN}
+          type="target"
+          position={Position.Bottom}
+          style={{ ...hStyle, background: p.accent, left: "calc(50% + 18px)" }}
+        />
+      )}
+
       {extraSourceHandles?.map((hid) => (
         <Handle
           key={hid}
@@ -475,6 +502,9 @@ export function ParallelNode({ id, data, selected }: NodeProps) {
   const d = data as Record<string, unknown>;
   const childCount = useStore(
     (store) => store.nodes.filter((node) => node.parentId === id).length
+  );
+  const nested = useStore((store) =>
+    Boolean(store.nodes.find((node) => node.id === id)?.parentId)
   );
   const description =
     typeof d.description === "string" && d.description.trim()
@@ -600,11 +630,60 @@ export function ParallelNode({ id, data, selected }: NodeProps) {
         </div>
       )}
 
+      {/**
+        The default (id-less) source handle must stay FIRST among the source
+        handles, otherwise React Flow resolves an edge without a `sourceHandle`
+        to the branch handle and the outgoing/End arrow starts in the middle.
+      */}
       <Handle
         type="source"
         position={Position.Bottom}
         style={{ ...hStyle, background: p.accent }}
       />
+
+      {/* draggable dot just below the header: dropping a node here pulls it in */}
+      <Handle
+        id={PARALLEL_BRANCH_HANDLE}
+        type="source"
+        position={Position.Top}
+        style={{
+          ...hStyle,
+          background: p.accent,
+          top: PARALLEL_HEADER_HEIGHT + 8,
+          left: "50%",
+          zIndex: 5,
+        }}
+      />
+
+      {/*
+        Branch arrows leave from an invisible anchor in the bottom band, so they
+        rise into the bottom edge of each child instead of crossing the cards.
+      */}
+      <Handle
+        id={PARALLEL_BRANCH_ANCHOR}
+        type="source"
+        position={Position.Bottom}
+        style={{
+          ...hStyle,
+          background: "transparent",
+          border: "none",
+          boxShadow: "none",
+          top: "auto",
+          bottom: 26,
+          left: "50%",
+          pointerEvents: "none",
+        }}
+      />
+
+      {/* branch arrows from the enclosing container enter at the bottom edge */}
+      {nested && (
+        <Handle
+          id={PARALLEL_CHILD_IN}
+          type="target"
+          position={Position.Bottom}
+          style={{ ...hStyle, background: p.accent, left: "calc(50% + 18px)" }}
+        />
+      )}
     </div>
   );
 }
@@ -636,6 +715,9 @@ export function FailNode({ id, data, selected }: NodeProps) {
 /* ── Choice (rectangle with two outgoing branches) ────────── */
 export function ChoiceNode({ id, data, selected }: NodeProps) {
   const p = STATE_PALETTE.Choice;
+  const nested = useStore((store) =>
+    Boolean(store.nodes.find((node) => node.id === id)?.parentId)
+  );
   const Icon = NODE_ICONS.Choice;
   const d = data as Record<string, unknown>;
   const rows = Array.isArray(d.conditions)
@@ -726,8 +808,8 @@ export function ChoiceNode({ id, data, selected }: NodeProps) {
 
         {/* condition list — one per branch */}
         <div style={{ marginTop: 7, display: "flex", flexDirection: "column", gap: 3 }}>
-          {[0, 1].map((index) => {
-            const condition = rows[index]?.condition;
+          {rows.map((row, index) => {
+            const condition = row?.condition;
             return (
               <div key={index} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span
@@ -765,8 +847,8 @@ export function ChoiceNode({ id, data, selected }: NodeProps) {
         </div>
       </div>
 
-      {/* exactly two outgoing branches */}
-      {[0, 1].map((index) => (
+      {/* outgoing branches - one for each condition */}
+      {rows.map((_, index) => (
         <Handle
           key={index}
           id={`branch-${index}`}
@@ -775,10 +857,20 @@ export function ChoiceNode({ id, data, selected }: NodeProps) {
           style={{
             ...hStyle,
             background: p.accent,
-            left: `${35 + index * 30}%`,
+            left: `${10 + index * 20}%`,
           }}
         />
       ))}
+
+      {/* branch arrows from the parallel container enter at the bottom edge */}
+      {nested && (
+        <Handle
+          id={PARALLEL_CHILD_IN}
+          type="target"
+          position={Position.Bottom}
+          style={{ ...hStyle, background: p.accent, left: "calc(50% + 18px)" }}
+        />
+      )}
     </div>
   );
 }

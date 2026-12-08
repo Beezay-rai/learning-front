@@ -6,7 +6,6 @@ import {
   Background,
   Controls,
   MiniMap,
-  Panel,
   useNodesState,
   useEdgesState,
   addEdge,
@@ -46,6 +45,7 @@ import {
   PARALLEL_MIN_WIDTH,
   PARALLEL_MIN_HEIGHT,
   PARALLEL_HEADER_HEIGHT,
+  PARALLEL_BRANCH_HANDLE,
 } from "../../components/WorkflowNodes";
 import NodeForm from "../../components/NodeForm";
 import NodePalette from "../../components/NodePalette";
@@ -69,20 +69,296 @@ const PARALLEL_CARD_HEIGHT = 132;
 const PARALLEL_PADDING = 16;
 const PARALLEL_ROW_GAP = 14;
 const PARALLEL_COLUMN_STEP = 232;
-const PARALLEL_BODY_TOP = PARALLEL_HEADER_HEIGHT + 8;
+/** Children start below the branch connector so it always has room to fan out */
+const PARALLEL_BODY_TOP = PARALLEL_HEADER_HEIGHT + 34;
 
-const getContainerSize = (node: Node) => ({
-  width:
-    node.measured?.width ??
-    (typeof node.style?.width === "number"
-      ? node.style.width
-      : PARALLEL_MIN_WIDTH),
-  height:
-    node.measured?.height ??
-    (typeof node.style?.height === "number"
-      ? node.style.height
-      : PARALLEL_MIN_HEIGHT),
-});
+/** Size of a node: its measured size, else its explicit style size. */
+const getNodeSize = (node: Node) => {
+  const styleWidth =
+    typeof node.style?.width === "number" ? node.style.width : 0;
+  const styleHeight =
+    typeof node.style?.height === "number" ? node.style.height : 0;
+  const isContainer = node.type === "Parallel";
+
+  return {
+    width:
+      Math.max(node.measured?.width ?? 0, styleWidth) ||
+      (isContainer ? PARALLEL_MIN_WIDTH : PARALLEL_CARD_WIDTH),
+    height:
+      Math.max(node.measured?.height ?? 0, styleHeight) ||
+      (isContainer ? PARALLEL_MIN_HEIGHT : PARALLEL_CARD_HEIGHT),
+  };
+};
+
+const getContainerSize = (node: Node) => getNodeSize(node);
+
+/** Canvas position of a node: every ancestor offset (containers can nest). */
+const getAbsolutePosition = (nodeId: string, nodes: Node[]) => {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const seen = new Set<string>();
+  let current = byId.get(nodeId);
+  let x = 0;
+  let y = 0;
+
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    x += current.position.x;
+    y += current.position.y;
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+
+  return { x, y };
+};
+
+/** How many containers a node sits in. */
+const getNodeDepth = (node: Node, nodes: Node[]) => {
+  const byId = new Map(nodes.map((entry) => [entry.id, entry]));
+  const seen = new Set<string>();
+  let current: Node | undefined = node;
+  let depth = 0;
+
+  while (current?.parentId && !seen.has(current.id)) {
+    seen.add(current.id);
+    current = byId.get(current.parentId);
+    if (!current) break;
+    depth += 1;
+  }
+
+  return depth;
+};
+
+/** True when `ancestorId` is one of `nodeId`'s parents. */
+const hasAncestor = (nodeId: string, ancestorId: string, nodes: Node[]) => {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const seen = new Set<string>();
+  let current = byId.get(nodeId);
+
+  while (current?.parentId && !seen.has(current.id)) {
+    seen.add(current.id);
+    if (current.parentId === ancestorId) return true;
+    current = byId.get(current.parentId);
+  }
+
+  return false;
+};
+
+/** Deepest Parallel container under a canvas point. */
+const findDropContainer = (
+  nodes: Node[],
+  position: { x: number; y: number }
+) => {
+  let found: Node | undefined;
+  let foundDepth = -1;
+
+  for (const node of nodes) {
+    if (node.type !== "Parallel") continue;
+
+    const origin = getAbsolutePosition(node.id, nodes);
+    const { width, height } = getNodeSize(node);
+    const inside =
+      position.x >= origin.x &&
+      position.x <= origin.x + width &&
+      position.y >= origin.y &&
+      position.y <= origin.y + height;
+    if (!inside) continue;
+
+    const depth = getNodeDepth(node, nodes);
+    if (depth > foundDepth) {
+      found = node;
+      foundDepth = depth;
+    }
+  }
+
+  return found;
+};
+
+/** Resolves node overlap / collisions by shifting the candidate position until clear. */
+const resolveNodeCollision = (
+  position: { x: number; y: number },
+  size: { width: number; height: number },
+  parentId: string | undefined,
+  nodes: Node[],
+  excludeNodeId?: string
+) => {
+  const siblings = nodes.filter(
+    (n) => n.parentId === parentId && n.id !== excludeNodeId
+  );
+
+  let candidatePosition = { ...position };
+  let hasCollision = true;
+  let attempts = 0;
+  const maxAttempts = 50;
+
+  while (hasCollision && attempts < maxAttempts) {
+    hasCollision = false;
+
+    for (const sibling of siblings) {
+      const siblingSize = getNodeSize(sibling);
+
+      if (
+        candidatePosition.x < sibling.position.x + siblingSize.width &&
+        candidatePosition.x + size.width > sibling.position.x &&
+        candidatePosition.y < sibling.position.y + siblingSize.height &&
+        candidatePosition.y + size.height > sibling.position.y
+      ) {
+        hasCollision = true;
+
+        // Shift candidatePosition to the right of the sibling
+        candidatePosition.x = sibling.position.x + siblingSize.width + 16;
+
+        if (parentId) {
+          const parent = nodes.find((n) => n.id === parentId);
+          const parentWidth = parent ? getContainerSize(parent).width : 800;
+          if (candidatePosition.x + size.width > parentWidth - PARALLEL_PADDING) {
+            candidatePosition.x = PARALLEL_PADDING;
+            candidatePosition.y = sibling.position.y + siblingSize.height + 16;
+          }
+        } else {
+          // For root level nodes
+          if (candidatePosition.x > sibling.position.x + 400) {
+            candidatePosition.x = sibling.position.x;
+            candidatePosition.y = sibling.position.y + siblingSize.height + 24;
+          }
+        }
+
+        break;
+      }
+    }
+    attempts++;
+  }
+
+  return candidatePosition;
+};
+
+/** Wrapping row layout for the nodes of a container body. */
+const layoutContainerChildren = (
+  nodes: Node[],
+  containerId: string,
+  childIds: string[],
+  wrapWidth?: number
+): Node[] => {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const container = byId.get(containerId);
+  if (!container) return nodes;
+
+  const width = wrapWidth ?? getNodeSize(container).width;
+  const positions = new Map<string, { x: number; y: number }>();
+  let cursorX = PARALLEL_PADDING;
+  let cursorY = PARALLEL_BODY_TOP;
+  let rowHeight = 0;
+
+  childIds.forEach((id) => {
+    const child = byId.get(id);
+    if (!child || id === containerId) return;
+
+    const size = getNodeSize(child);
+    if (
+      cursorX > PARALLEL_PADDING &&
+      cursorX + size.width + PARALLEL_PADDING > width
+    ) {
+      cursorX = PARALLEL_PADDING;
+      cursorY += rowHeight + PARALLEL_ROW_GAP;
+      rowHeight = 0;
+    }
+
+    positions.set(id, { x: cursorX, y: cursorY });
+    cursorX += size.width + PARALLEL_ROW_GAP;
+    rowHeight = Math.max(rowHeight, size.height);
+  });
+
+  return nodes.map((node) => {
+    const position = positions.get(node.id);
+    return position ? { ...node, position } : node;
+  });
+};
+
+/** Grows a container — and every container holding it — so its children fit. */
+const fitContainerToChildren = (nodes: Node[], containerId: string): Node[] => {
+  let next = nodes;
+  const seen = new Set<string>();
+  let currentId: string | undefined = containerId;
+
+  while (currentId && !seen.has(currentId)) {
+    seen.add(currentId);
+    const container = next.find((node) => node.id === currentId);
+    if (!container) break;
+
+    const children = next.filter((node) => node.parentId === currentId);
+    if (children.length > 0) {
+      let right = PARALLEL_PADDING;
+      let bottom = PARALLEL_BODY_TOP;
+      children.forEach((child) => {
+        const size = getNodeSize(child);
+        right = Math.max(
+          right,
+          child.position.x + size.width + PARALLEL_PADDING
+        );
+        bottom = Math.max(
+          bottom,
+          child.position.y + size.height + PARALLEL_PADDING
+        );
+      });
+
+      // responsive: the container always matches its content (within its minimums)
+      next = next.map((node) =>
+        node.id === currentId
+          ? {
+              ...node,
+              style: {
+                ...node.style,
+                width: Math.max(PARALLEL_MIN_WIDTH, right),
+                height: Math.max(PARALLEL_MIN_HEIGHT, bottom),
+              },
+            }
+          : node
+      );
+    }
+
+    currentId = container.parentId;
+  }
+
+  return next;
+};
+
+/** Arrows from a container to one of its own children always leave the branch connector. */
+const normalizeBranchEdges = (nodes: Node[], edges: Edge[]): Edge[] => {
+  const children = new Set(
+    nodes
+      .filter((node) => node.parentId)
+      .map((node) => `${node.parentId}::${node.id}`)
+  );
+
+  const normalized: Edge[] = [];
+
+  edges.forEach((edge) => {
+    const source = nodes.find((node) => node.id === edge.source);
+    if (source?.type !== "Parallel") {
+      normalized.push(edge);
+      return;
+    }
+
+    const isDirectChild = children.has(`${edge.source}::${edge.target}`);
+
+    if (edge.sourceHandle === PARALLEL_BRANCH_HANDLE) {
+      // branch arrows belong to direct children; anything else leaving the
+      // container (next step / End node) leaves from the bottom connector
+      normalized.push(
+        isDirectChild
+          ? { ...edge, type: "smoothstep" as const }
+          : { ...edge, sourceHandle: null }
+      );
+      return;
+    }
+
+    normalized.push(
+      isDirectChild
+        ? { ...edge, sourceHandle: PARALLEL_BRANCH_HANDLE }
+        : edge
+    );
+  });
+
+  return normalized;
+};
 
 /**
  * React Flow looks up a node's parent while building its internal lookup, so a
@@ -110,14 +386,24 @@ const orderNodesByHierarchy = (nodes: Node[]): Node[] => {
 const normalizeCanvasNodes = (loaded: Node[]): Node[] =>
   orderNodesByHierarchy(
     loaded.map((node) => {
-    if (node.type === "Parallel") {
-      const { width, height } = getContainerSize(node);
-      return { ...node, style: { ...node.style, width, height } };
-    }
-    if (node.parentId && node.extent !== "parent") {
-      return { ...node, extent: "parent" as const };
-    }
-    return node;
+      // Start and End belong on the canvas itself, never inside a container
+      if ((node.type === "start" || node.type === "end") && node.parentId) {
+        const absolute = getAbsolutePosition(node.id, loaded);
+        return {
+          ...node,
+          parentId: undefined,
+          extent: undefined,
+          position: absolute,
+        };
+      }
+      if (node.type === "Parallel") {
+        const { width, height } = getContainerSize(node);
+        return { ...node, style: { ...node.style, width, height } };
+      }
+      if (node.parentId && node.extent !== "parent") {
+        return { ...node, extent: "parent" as const };
+      }
+      return node;
     })
   );
 
@@ -144,12 +430,16 @@ const migrateParallelChildren = (
       (id) =>
         id !== container.id &&
         byId.has(id) &&
-        byId.get(id)?.type !== "Parallel"
+        byId.get(id)?.type !== "Parallel" &&
+        byId.get(id)?.type !== "start" &&
+        byId.get(id)?.type !== "end"
     );
     if (ids.length > 0) assignments.set(container.id, ids);
   });
 
-  if (assignments.size === 0) return { nodes, edges: loadedEdges };
+  if (assignments.size === 0) {
+    return { nodes, edges: normalizeBranchEdges(nodes, loadedEdges) };
+  }
 
   const childAssignments = new Map<string, { parentId: string; index: number }>();
   const layouts = new Map<string, { width: number; height: number }>();
@@ -157,15 +447,18 @@ const migrateParallelChildren = (
   assignments.forEach((ids, containerId) => {
     const container = byId.get(containerId);
     if (!container) return;
+    // legacy snapshots are rebuilt as a single horizontal row as well
     const { width, height } = getContainerSize(container);
-    const rows = Math.ceil(ids.length / 2);
     layouts.set(containerId, {
-      width,
+      width: Math.max(
+        width,
+        PARALLEL_PADDING * 2 +
+          ids.length * PARALLEL_CARD_WIDTH +
+          Math.max(0, ids.length - 1) * PARALLEL_ROW_GAP
+      ),
       height: Math.max(
         height,
-        PARALLEL_BODY_TOP +
-          rows * (PARALLEL_CARD_HEIGHT + PARALLEL_ROW_GAP) +
-          PARALLEL_PADDING
+        PARALLEL_BODY_TOP + PARALLEL_CARD_HEIGHT + PARALLEL_PADDING
       ),
     });
     ids.forEach((id, index) => {
@@ -187,11 +480,10 @@ const migrateParallelChildren = (
       parentId: assignment.parentId,
       extent: "parent" as const,
       position: {
-        x: PARALLEL_PADDING + (assignment.index % 2) * PARALLEL_COLUMN_STEP,
-        y:
-          PARALLEL_BODY_TOP +
-          Math.floor(assignment.index / 2) *
-            (PARALLEL_CARD_HEIGHT + PARALLEL_ROW_GAP),
+        x:
+          PARALLEL_PADDING +
+          assignment.index * (PARALLEL_CARD_WIDTH + PARALLEL_ROW_GAP),
+        y: PARALLEL_BODY_TOP,
       },
     };
   });
@@ -202,7 +494,10 @@ const migrateParallelChildren = (
       childAssignments.get(edge.source)?.parentId !== edge.target
   );
 
-  return { nodes: orderNodesByHierarchy(nextNodes), edges: nextEdges };
+  return {
+    nodes: orderNodesByHierarchy(nextNodes),
+    edges: normalizeBranchEdges(nextNodes, nextEdges),
+  };
 };
 
 function WorkflowBuilder() {
@@ -244,14 +539,14 @@ function WorkflowBuilder() {
         type: "start",
         position: { x: 250, y: 50 },
         data: { label: "Start" },
-        draggable: false,
+        draggable: true,
       };
       const endNode: Node = {
         id: "end-node",
         type: "end",
         position: { x: 250, y: 500 },
         data: { label: "End" },
-        draggable: false,
+        draggable: true,
       };
       setNodes([startNode, endNode]);
     }
@@ -271,14 +566,6 @@ function WorkflowBuilder() {
     }
   }, [workflow, isLoading]);
 
-  // Handle connection between nodes
-  const onConnect = useCallback(
-    (connection: Connection) => {
-      setEdges((eds) => addEdge(connection, eds));
-    },
-    [setEdges]
-  );
-
   // Handle node selection
   const onNodeClick: NodeMouseHandler = useCallback(
     (_, node) => {
@@ -287,34 +574,54 @@ function WorkflowBuilder() {
     []
   );
 
-  // Snap a node back inside its Parallel container when the drag ends
+  // Snap a node back inside its container or prevent overlapping on drag stop
   const onNodeDragStop: OnNodeDrag = useCallback(
     (_, node) => {
-      if (!node.parentId) return;
-      const parent = nodes.find((n) => n.id === node.parentId);
-      if (!parent) return;
+      const nodeSize = getNodeSize(node);
+      let targetPosition = { ...node.position };
 
-      const { width, height } = getContainerSize(parent);
-      const cardWidth = node.measured?.width ?? PARALLEL_CARD_WIDTH;
-      const cardHeight = node.measured?.height ?? PARALLEL_CARD_HEIGHT;
-      const position = {
-        x: Math.min(
-          Math.max(PARALLEL_PADDING, node.position.x),
-          Math.max(PARALLEL_PADDING, width - cardWidth - PARALLEL_PADDING)
-        ),
-        y: Math.min(
-          Math.max(PARALLEL_BODY_TOP, node.position.y),
-          Math.max(PARALLEL_BODY_TOP, height - cardHeight - PARALLEL_PADDING)
-        ),
-      };
+      if (node.parentId) {
+        const parent = nodes.find((n) => n.id === node.parentId);
+        if (parent) {
+          const { width, height } = getContainerSize(parent);
+          targetPosition = {
+            x: Math.min(
+              Math.max(PARALLEL_PADDING, node.position.x),
+              Math.max(PARALLEL_PADDING, width - nodeSize.width - PARALLEL_PADDING)
+            ),
+            y: Math.min(
+              Math.max(PARALLEL_BODY_TOP, node.position.y),
+              Math.max(PARALLEL_BODY_TOP, height - nodeSize.height - PARALLEL_PADDING)
+            ),
+          };
+        }
+      }
 
-      if (position.x === node.position.x && position.y === node.position.y) {
+      const resolvedPosition = resolveNodeCollision(
+        targetPosition,
+        nodeSize,
+        node.parentId,
+        nodes,
+        node.id
+      );
+
+      if (
+        resolvedPosition.x === node.position.x &&
+        resolvedPosition.y === node.position.y
+      ) {
         return;
       }
 
-      setNodes((nds) =>
-        nds.map((n) => (n.id === node.id ? { ...n, position } : n))
-      );
+      setNodes((nds) => {
+        const nextNodes = nds.map((n) =>
+          n.id === node.id ? { ...n, position: resolvedPosition } : n
+        );
+        return node.parentId
+          ? orderNodesByHierarchy(
+              fitContainerToChildren(nextNodes, node.parentId)
+            )
+          : nextNodes;
+      });
     },
     [nodes, setNodes]
   );
@@ -339,37 +646,20 @@ function WorkflowBuilder() {
 
       const nodeType = type as StateType;
 
-      // Dropping inside a Parallel container makes the node one of its children
-      const parent = nodes.find((node) => {
-        if (node.type !== "Parallel") return false;
-        const { width, height } = getContainerSize(node);
-        return (
-          position.x >= node.position.x &&
-          position.x <= node.position.x + width &&
-          position.y >= node.position.y &&
-          position.y <= node.position.y + height
-        );
-      });
+      // Dropping inside a Parallel container makes the node one of its children;
+      // containers can be nested, so the deepest container under the cursor wins
+      const parent = findDropContainer(nodes, position);
 
       // Set pending node info and open form
       setPendingNodeType(nodeType);
       setPendingNodePosition(position);
-      // containers cannot be nested inside another Parallel container
-      setPendingParentId(nodeType === "Parallel" ? null : parent?.id ?? null);
+      setPendingParentId(parent?.id ?? null);
       setFormMode("add");
       setEditingNodeId(null);
       setFormOpen(true);
     },
     [screenToFlowPosition, nodes]
   );
-
-  // Handle node drag start from palette
-  const onPaletteDragStart = useCallback((nodeType: StateType) => {
-    return (event: React.DragEvent<HTMLDivElement>) => {
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("application/reactflow", nodeType);
-    };
-  }, []);
 
   // Open form to edit existing node
   const handleEditNode = useCallback((nodeId: string) => {
@@ -414,14 +704,40 @@ function WorkflowBuilder() {
           eds
         );
       });
+
+      // Update the source node with next step information
+      setNodes((nds) =>
+        nds.map((node) => {
+          if (node.id === sourceId) {
+            const targetNode = nds.find((n) => n.id === targetNodeId);
+            if (!targetNode) return node;
+
+            // For Choice nodes, store next steps in the conditions array
+            if (node.type === "Choice") {
+              return node; // Choice nodes handle next steps via conditions
+            }
+
+            // For other nodes, update the next field
+            return {
+              ...node,
+              data: {
+                ...node.data,
+                next: targetNodeId,
+                nextLabel: (targetNode.data as { label?: string })?.label || targetNode.type,
+              },
+            };
+          }
+          return node;
+        })
+      );
     },
-    [setEdges]
+    [setEdges, setNodes]
   );
 
   // Choice branches: each condition gets its own labelled arrow
   const connectConditions = useCallback(
     (sourceId: string, data: ChoiceNodeFormData) => {
-      (data.conditions ?? []).slice(0, 2).forEach((row, index) => {
+      (data.conditions ?? []).forEach((row, index) => {
         if (!row.targetNodeId) return;
         linkTargetNode(sourceId, row.targetNodeId, {
           sourceHandle: `branch-${index}`,
@@ -432,61 +748,189 @@ function WorkflowBuilder() {
     [linkTargetNode]
   );
 
-  // Parallel children live inside the container instead of being linked with arrows
+  // Parallel children live inside the container (and optionally get a branch arrow)
   const moveIntoContainer = useCallback(
-    (containerId: string, childIds: string[]) => {
-      const ids = childIds.filter((id) => id && id !== containerId);
+    (
+      containerId: string,
+      childIds: string[],
+      options?: { branchArrows?: boolean }
+    ) => {
+      const withBranchArrows = options?.branchArrows !== false;
+      // a container can never be moved inside one of its own children
+      const ids = childIds.filter(
+        (id) => id && id !== containerId && !hasAncestor(containerId, id, nodes)
+      );
       if (ids.length === 0) return;
 
       setNodes((nds) => {
         const container = nds.find((n) => n.id === containerId);
         if (!container) return nds;
-        const { width } = getContainerSize(container);
-        const rows = Math.ceil(ids.length / 2);
-        const height = Math.max(
-          getContainerSize(container).height,
-          PARALLEL_BODY_TOP +
-            rows * (PARALLEL_CARD_HEIGHT + PARALLEL_ROW_GAP) +
-            PARALLEL_PADDING
+
+        // every moved node belongs to exactly one container
+        const withParents = nds.map((node) =>
+          ids.includes(node.id)
+            ? { ...node, parentId: containerId, extent: "parent" as const }
+            : node
         );
 
-        const nextNodes = nds.map((node) => {
-          if (node.id === containerId) {
-            // grow the container so the parallel row fits inside it
-            return { ...node, style: { ...node.style, width, height } };
-          }
+        // re-tile the existing children together with the new ones so nothing
+        // overlaps when a child node brings in another node
+        const existingChildIds = nds
+          .filter(
+            (node) => node.parentId === containerId && !ids.includes(node.id)
+          )
+          .sort(
+            (a, b) =>
+              a.position.y - b.position.y || a.position.x - b.position.x
+          )
+          .map((node) => node.id);
 
-          const index = ids.indexOf(node.id);
-          if (index === -1) return node;
+        const allChildIds = [...existingChildIds, ...ids];
 
-          return {
-            ...node,
-            parentId: containerId,
-            extent: "parent" as const,
-            position: {
-              x: PARALLEL_PADDING + (index % 2) * PARALLEL_COLUMN_STEP,
-              y:
-                PARALLEL_BODY_TOP +
-                Math.floor(index / 2) *
-                  (PARALLEL_CARD_HEIGHT + PARALLEL_ROW_GAP),
-            },
-          };
-        });
+        // keep every child on ONE horizontal row: the container widens instead of
+        // wrapping the next child onto a second line
+        const rowWidth =
+          allChildIds.reduce((total, id) => {
+            const child = nds.find((node) => node.id === id);
+            return total + (child ? getNodeSize(child).width : 0);
+          }, 0) +
+          Math.max(0, allChildIds.length - 1) * PARALLEL_ROW_GAP +
+          PARALLEL_PADDING * 2;
+        const wrapWidth = Math.max(PARALLEL_MIN_WIDTH, rowWidth);
+
+        const placed = layoutContainerChildren(
+          withParents,
+          containerId,
+          allChildIds,
+          wrapWidth
+        );
 
         // the container (parent) has to sit before its children
-        return orderNodesByHierarchy(nextNodes);
+        return orderNodesByHierarchy(fitContainerToChildren(placed, containerId));
       });
 
-      // no arrows between the parallel container and the nodes inside it
-      setEdges((eds) =>
-        eds.filter(
+      // Create arrows from parallel container to each child node
+      setEdges((eds) => {
+        // Remove old edges between container and children (if any)
+        const filteredEdges = eds.filter(
           (e) =>
             !(e.source === containerId && ids.includes(e.target)) &&
             !(e.target === containerId && ids.includes(e.source))
-        )
+        );
+
+        // Branch arrows drop vertically out of the container's branch connector and
+        // then split towards each child (orthogonal, so it reads as a parallel fork)
+        const newEdges = ids.map((childId) => ({
+          id: `${containerId}-${childId}`,
+          source: containerId,
+          target: childId,
+          sourceHandle: PARALLEL_BRANCH_HANDLE,
+          targetHandle: null,
+          type: "smoothstep" as const,
+        }));
+
+        return withBranchArrows
+          ? [...filteredEdges, ...newEdges]
+          : filteredEdges;
+      });
+    },
+    [nodes, setNodes, setEdges]
+  );
+
+  // Handle connection between nodes
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      if (!connection.source || !connection.target) return;
+
+      const sourceNode = nodes.find((n) => n.id === connection.source);
+      const targetNode = nodes.find((n) => n.id === connection.target);
+
+      if (!sourceNode || !targetNode) return;
+
+      // Connecting to a Parallel container's branch connector (its second handle)
+      // instantly makes the connected node a child of that container. Start and End
+      // always stay outside, connected from the container's bottom connector.
+      if (
+        sourceNode.type === "Parallel" &&
+        connection.sourceHandle === PARALLEL_BRANCH_HANDLE
+      ) {
+        if (targetNode.type === "start" || targetNode.type === "end") {
+          setEdges((eds) =>
+            addEdge({ ...connection, sourceHandle: null }, eds)
+          );
+          return;
+        }
+        if (targetNode.id !== sourceNode.id) {
+          moveIntoContainer(sourceNode.id, [targetNode.id]);
+        }
+        return;
+      }
+
+      // Validate connection based on parent relationships
+      const sourceParentId = sourceNode.parentId;
+      const targetParentId = targetNode.parentId;
+
+      // Connection rules:
+      // 1. Both nodes in the same parallel container (same parentId) - ALLOWED
+      // 2. Both nodes outside any container (both no parent) - ALLOWED
+      // 3. Source is a child node, target is any other node - ALLOWED (plain arrow)
+      // 4. Source is outer node, target is a Parallel container - ALLOWED (pointing to parallel)
+      // 5. Source is outer node, target is a child node inside parallel - NOT ALLOWED
+
+      // A child node inside a container pulls the connected node into the same
+      // container (a sibling inside it) — without an arrow from the container's
+      // connector. Only the connection the user made is kept.
+      if (
+        sourceParentId &&
+        targetParentId !== sourceParentId &&
+        sourceNode.type !== "Parallel" &&
+        targetNode.type !== "start" &&
+        targetNode.type !== "end"
+      ) {
+        if (hasAncestor(sourceParentId, targetNode.id, nodes)) {
+          toast.error("A container cannot become a child of its own child");
+          return;
+        }
+        moveIntoContainer(sourceParentId, [targetNode.id], {
+          branchArrows: false,
+        });
+      }
+
+      // Case: Source is outside, target is inside a parallel container
+      if (!sourceParentId && targetParentId) {
+        // Only allowed if target is a Parallel container itself (not a child inside one)
+        if (targetNode.type !== "Parallel") {
+          toast.error(
+            "Cannot connect outer nodes to child nodes inside parallel containers"
+          );
+          return;
+        }
+      }
+
+      setEdges((eds) => addEdge(connection, eds));
+
+      // Update the source node's data with the next step
+      setNodes((nds) =>
+        nds.map((node) => {
+          if (node.id === connection.source) {
+            const targetNode = nds.find((n) => n.id === connection.target);
+            if (!targetNode) return node;
+
+            // Update node data with next step information
+            return {
+              ...node,
+              data: {
+                ...node.data,
+                next: connection.target,
+                nextLabel: (targetNode.data as { label?: string })?.label || targetNode.type,
+              },
+            };
+          }
+          return node;
+        })
       );
     },
-    [setNodes, setEdges]
+    [moveIntoContainer, nodes, setEdges, setNodes]
   );
 
   // Handle form submission
@@ -498,28 +942,41 @@ function WorkflowBuilder() {
       if (formMode === "add") {
         // Add new node at drag position or default position
         const absolute = pendingNodePosition || { x: 250, y: 250 };
-        const parent =
-          pendingParentId && data.type !== "Parallel"
-            ? nodes.find((n) => n.id === pendingParentId)
-            : undefined;
-        const position = parent
+        const parent = pendingParentId
+          ? nodes.find((n) => n.id === pendingParentId)
+          : undefined;
+        const nodeSize = {
+          width: data.type === "Parallel" ? PARALLEL_MIN_WIDTH : PARALLEL_CARD_WIDTH,
+          height:
+            data.type === "Parallel" ? PARALLEL_MIN_HEIGHT : PARALLEL_CARD_HEIGHT,
+        };
+        const basePosition = parent
           ? (() => {
+              // containers can be nested, so the parent origin includes its ancestors
+              const origin = getAbsolutePosition(parent.id, nodes);
               const { width, height } = getContainerSize(parent);
               return {
                 x: Math.min(
-                  Math.max(PARALLEL_PADDING, absolute.x - parent.position.x),
-                  Math.max(PARALLEL_PADDING, width - PARALLEL_CARD_WIDTH - PARALLEL_PADDING)
+                  Math.max(PARALLEL_PADDING, absolute.x - origin.x),
+                  Math.max(PARALLEL_PADDING, width - nodeSize.width - PARALLEL_PADDING)
                 ),
                 y: Math.min(
-                  Math.max(PARALLEL_BODY_TOP, absolute.y - parent.position.y),
+                  Math.max(PARALLEL_BODY_TOP, absolute.y - origin.y),
                   Math.max(
                     PARALLEL_BODY_TOP,
-                    height - PARALLEL_CARD_HEIGHT - PARALLEL_PADDING
+                    height - nodeSize.height - PARALLEL_PADDING
                   )
                 ),
               };
             })()
           : absolute;
+
+        const position = resolveNodeCollision(
+          basePosition,
+          nodeSize,
+          parent?.id,
+          nodes
+        );
 
         const newNode: Node = {
           id: `node-${Date.now()}`,
@@ -536,7 +993,14 @@ function WorkflowBuilder() {
               }
             : {}),
         };
-        setNodes((nds) => orderNodesByHierarchy([...nds, newNode]));
+        setNodes((nds) => {
+          const withNew = [...nds, newNode];
+          // grow the container (and the containers holding it) so the node fits
+          const fitted = parent
+            ? fitContainerToChildren(withNew, parent.id)
+            : withNew;
+          return orderNodesByHierarchy(fitted);
+        });
 
         if (data.type === "Choice") {
           connectConditions(newNode.id, data as ChoiceNodeFormData);
@@ -581,7 +1045,18 @@ function WorkflowBuilder() {
   // Delete selected nodes
   const handleDeleteSelected = useCallback(() => {
     if (selectedNodes.length === 0) return;
-    const removed = new Set(selectedNodes);
+
+    // Filter out start and end nodes from deletion
+    const filteredSelectedNodes = selectedNodes.filter(
+      (id) => id !== "start-node" && id !== "end-node"
+    );
+
+    if (filteredSelectedNodes.length === 0) {
+      toast.warning("Start and end nodes cannot be deleted");
+      return;
+    }
+
+    const removed = new Set(filteredSelectedNodes);
     setNodes((nds) => {
       const positions = new Map(nds.map((node) => [node.id, node.position]));
       return orderNodesByHierarchy(
@@ -603,15 +1078,35 @@ function WorkflowBuilder() {
           })
       );
     });
-    setEdges((eds) =>
-      eds.filter(
+    setEdges((eds) => {
+      const filteredEdges = eds.filter(
         (edge) =>
-          !selectedNodes.includes(edge.source) &&
-          !selectedNodes.includes(edge.target)
-      )
-    );
+          !filteredSelectedNodes.includes(edge.source) &&
+          !filteredSelectedNodes.includes(edge.target)
+      );
+
+      // Clean up next references for edges that were deleted
+      setNodes((nds) =>
+        nds.map((node) => {
+          if (node.data?.next && removed.has(node.data.next as string)) {
+            // Remove next reference if the target node was deleted
+            return {
+              ...node,
+              data: {
+                ...node.data,
+                next: undefined,
+                nextLabel: undefined,
+              },
+            };
+          }
+          return node;
+        })
+      );
+
+      return filteredEdges;
+    });
     setSelectedNodes([]);
-    toast.success(`Deleted ${selectedNodes.length} node(s)`);
+    toast.success(`Deleted ${filteredSelectedNodes.length} node(s)`);
   }, [selectedNodes, setNodes, setEdges]);
 
   // Save canvas
@@ -686,15 +1181,36 @@ function WorkflowBuilder() {
           id: n.id,
           label: (n.data as { label?: string })?.label || String(n.type),
           type: String(n.type),
+          parentId: n.parentId,
         })),
     [nodes]
   );
 
-  // never offer the container itself as one of its own targets/children
-  const branchTargets = useMemo(
-    () => availableTargets.filter((n) => n.id !== editingNodeId),
-    [availableTargets, editingNodeId]
-  );
+  // Filter targets based on editing node's parent context
+  // - If editing a node inside a parallel container, only show siblings (same parent)
+  // - If editing a node outside containers:
+  //   * Can point to other outer nodes
+  //   * Can point to Parallel containers (even though they're "outer" nodes)
+  //   * Cannot point to child nodes inside parallel containers
+  const branchTargets = useMemo(() => {
+    const editingNode = nodes.find((n) => n.id === editingNodeId);
+    // when adding, the container the node was dropped into decides the context
+    const contextParentId =
+      formMode === "edit" ? editingNode?.parentId : pendingParentId ?? undefined;
+
+    return availableTargets.filter((target) => {
+      // Never offer the container itself as one of its own targets/children
+      if (target.id === editingNodeId) return false;
+
+      // A node inside a container only points at its siblings
+      if (contextParentId) {
+        return target.parentId === contextParentId;
+      }
+
+      // Outer nodes point at other outer nodes (including Parallel containers)
+      return !target.parentId;
+    });
+  }, [availableTargets, editingNodeId, formMode, pendingParentId, nodes]);
 
   // Merged JSON document of every container on the canvas
   const mergedDocument = useMemo(
@@ -808,6 +1324,7 @@ function WorkflowBuilder() {
               onNodeDragStop={onNodeDragStop}
               onNodeDoubleClick={(_, node) => handleEditNode(node.id)}
               nodeTypes={nodeTypes}
+              connectionRadius={32}
               defaultEdgeOptions={{
                 labelStyle: { fontSize: 10, fontWeight: 600, fill: "#6d28d9" },
                 labelBgStyle: { fill: "#f5f3ff", fillOpacity: 1 },
@@ -834,8 +1351,15 @@ function WorkflowBuilder() {
       {/* Node form modal */}
       <NodeForm
         open={formOpen}
+        // remount per node so the form never keeps the previously edited node
+        key={
+          formMode === "edit"
+            ? `edit-${editingNodeId ?? "none"}`
+            : `add-${pendingNodeType ?? "none"}`
+        }
         onClose={() => {
           setFormOpen(false);
+          setEditingNodeId(null);
           setPendingNodeType(null);
           setPendingNodePosition(null);
           setPendingParentId(null);

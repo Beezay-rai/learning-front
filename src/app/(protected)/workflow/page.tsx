@@ -77,7 +77,7 @@ function WorkflowActionCell({
           onClick={() => {
             setAnchorEl(null);
             router.push(
-              `${routes["(protected)"].workflow.builder.index}${row.original.id}/builder`,
+              `${routes["(protected)"].workflow.index}/${row.original.id}/builder`,
             );
           }}
         >
@@ -235,7 +235,7 @@ export default function WorkflowListPage() {
           </Typography>
         </Box>
 
-        <Link href={routes["(protected)"].workflow.add.index}>
+        <Link href={routes["(protected)"].workflow.builder.index}>
           <Button variant="contained" startIcon={<AccountTreeIcon />}>
             Create Workflow
           </Button>

@@ -123,9 +123,9 @@ export default function NodeForm({
     const config: Record<string, unknown> = {};
     switch (selectedType) {
       case "Task":
-        if (allValues.resource) config.resource = allValues.resource;
-        if (allValues.timeout) config.timeout = allValues.timeout;
-        if (allValues.retryCount) config.retryCount = allValues.retryCount;
+        if (values.resource) config.resource = values.resource;
+        if (values.timeout) config.timeout = values.timeout;
+        if (values.retryCount) config.retryCount = values.retryCount;
         break;
       case "Choice":
         if (conditions.length > 0) config.conditions = conditions;
@@ -135,19 +135,19 @@ export default function NodeForm({
         if (parallelTargets.length > 0) config.targetNodeIds = parallelTargets;
         break;
       case "Map":
-        if (allValues.inputPath) config.inputPath = allValues.inputPath;
-        if (allValues.itemVariable)
-          config.itemVariable = allValues.itemVariable;
+        if (values.inputPath) config.inputPath = values.inputPath;
+        if (values.itemVariable)
+          config.itemVariable = values.itemVariable;
         break;
       case "Wait":
-        if (allValues.waitType) config.waitType = allValues.waitType;
-        if (allValues.duration) config.duration = allValues.duration;
-        if (allValues.timestamp) config.timestamp = allValues.timestamp;
-        if (allValues.eventName) config.eventName = allValues.eventName;
+        if (values.waitType) config.waitType = values.waitType;
+        if (values.duration) config.duration = values.duration;
+        if (values.timestamp) config.timestamp = values.timestamp;
+        if (values.eventName) config.eventName = values.eventName;
         break;
       case "Fail":
-        if (allValues.error) config.error = allValues.error;
-        if (allValues.cause) config.cause = allValues.cause;
+        if (values.error) config.error = values.error;
+        if (values.cause) config.cause = values.cause;
         break;
       default:
         break;
@@ -265,7 +265,7 @@ export default function NodeForm({
                           Conditions
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          Two branches max — each condition points at its own node and the
+                          Add unlimited conditions — each condition points at its own node and the
                           label is written on the arrow.
                         </Typography>
                       </Box>
@@ -327,7 +327,6 @@ export default function NodeForm({
                         variant="outlined"
                         startIcon={<Plus size={16} />}
                         sx={{ alignSelf: "flex-start" }}
-                        disabled={conditions.length >= 2}
                         onClick={() =>
                           setConditions([
                             ...conditions,
@@ -335,7 +334,7 @@ export default function NodeForm({
                           ])
                         }
                       >
-                        Add condition ({conditions.length}/2)
+                        Add condition ({conditions.length})
                       </Button>
 
                       {availableNodes.length === 0 && (
@@ -437,7 +436,7 @@ export default function NodeForm({
                           },
                         ]}
                       />
-                      {allValues.waitType === "duration" && (
+                      {values.waitType === "duration" && (
                         <FormTextField
                           fullWidth
                           name="duration"
@@ -446,7 +445,7 @@ export default function NodeForm({
                           helperText="ISO 8601 duration (e.g., PT30S for 30 seconds)"
                         />
                       )}
-                      {allValues.waitType === "timestamp" && (
+                      {values.waitType === "timestamp" && (
                         <FormTextField
                           fullWidth
                           name="timestamp"
@@ -455,7 +454,7 @@ export default function NodeForm({
                           helperText="Specific date and time to wait until"
                         />
                       )}
-                      {allValues.waitType === "event" && (
+                      {values.waitType === "event" && (
                         <FormTextField
                           fullWidth
                           name="eventName"
@@ -489,9 +488,7 @@ export default function NodeForm({
                   )}
 
                   {(selectedType === "Pass" ||
-                    selectedType === "Succeed" ||
-                    selectedType === "Start" ||
-                    selectedType === "End") && (
+                    selectedType === "Succeed") && (
                     <Box
                       sx={{
                         p: 2,
@@ -506,10 +503,6 @@ export default function NodeForm({
                           "Pass nodes forward input to output with optional transformation."}
                         {selectedType === "Succeed" &&
                           "Succeed nodes terminate the workflow successfully."}
-                        {selectedType === "Start" &&
-                          "Start nodes mark the entry point of the workflow."}
-                        {selectedType === "End" &&
-                          "End nodes mark the termination point of the workflow."}
                       </Typography>
                     </Box>
                   )}

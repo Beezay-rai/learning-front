@@ -106,14 +106,12 @@ export const routes = {
     },
     workflow: {
       index: "/workflow",
-      add: {
-        index: "/workflow/add",
-      },
+     
       edit: {
         index: "/workflow/edit/",
       },
       builder: {
-        index: "/workflow/",
+        index: "/workflow/builder",
         // usage: routes["(protected)"].workflow.builder.index + id + "/builder"
       },
     },
