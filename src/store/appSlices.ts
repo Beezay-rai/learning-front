@@ -16,9 +16,8 @@ export const userSlice = createSlice({
   initialState: userState,
   reducers: {
     setOIDCUser: (state, action) => {
-      console.log("test ?")
       state.oidc_user = action.payload;
-      state.isAuthenticated = true;
+      state.isAuthenticated = action.payload !== null;
     },
     logout(state) {
       state.oidc_user = null;

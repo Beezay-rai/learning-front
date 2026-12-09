@@ -1,6 +1,6 @@
 "use client";
 
-import { userManager } from "@/services/authService";
+import { getValidUser, mapUser, userManager } from "@/services/authService";
 import { setOIDCUser } from "@/store/appSlices";
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
@@ -16,35 +16,30 @@ export default function AuthProvider({
   const [isLoading, setIsLoading] = useState(true);
   const dispatch = useDispatch();
   const router = useRouter();
-  const mapUser = (user: User) => ({
-    access_token: user.access_token,
-    id_token: user.id_token,
-    refresh_token: user.refresh_token,
-    expires_at: user.expires_at,
-    profile: user.profile,
-  });
+
   useEffect(() => {
     let isMounted = true;
 
+    const signOutLocally = () => {
+      dispatch(setOIDCUser(null));
+      router.replace("/");
+    };
+
     const loadUser = async () => {
       try {
-        const user = await userManager.getUser();
-
+        // Tries a silent renew when the stored token has expired.
+        const user = await getValidUser();
         if (!isMounted) return;
 
-        if (user && !user.expired) {
+        if (user) {
           dispatch(setOIDCUser(mapUser(user)));
           setIsLoading(false);
         } else {
-          dispatch(setOIDCUser(null));
-          router.replace("/");
+          signOutLocally();
         }
       } catch (error) {
         console.error("Error loading user:", error);
-        if (isMounted) {
-          dispatch(setOIDCUser(null));
-          router.replace("/");
-        }
+        if (isMounted) signOutLocally();
       }
     };
 
@@ -58,13 +53,31 @@ export default function AuthProvider({
       dispatch(setOIDCUser(null));
     };
 
+    // Fired when automatic silent renew could not refresh the token.
+    const onSilentRenewError = async () => {
+      await userManager.removeUser();
+      if (isMounted) signOutLocally();
+    };
+
+    // Fired if the token expires without a successful renew.
+    const onAccessTokenExpired = async () => {
+      const user = await getValidUser();
+      if (!isMounted) return;
+      if (user) dispatch(setOIDCUser(mapUser(user)));
+      else signOutLocally();
+    };
+
     userManager.events.addUserLoaded(onUserLoaded);
     userManager.events.addUserUnloaded(onUserUnloaded);
+    userManager.events.addSilentRenewError(onSilentRenewError);
+    userManager.events.addAccessTokenExpired(onAccessTokenExpired);
 
     return () => {
       isMounted = false;
       userManager.events.removeUserLoaded(onUserLoaded);
       userManager.events.removeUserUnloaded(onUserUnloaded);
+      userManager.events.removeSilentRenewError(onSilentRenewError);
+      userManager.events.removeAccessTokenExpired(onAccessTokenExpired);
     };
   }, [dispatch, router]);
 

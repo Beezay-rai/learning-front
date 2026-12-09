@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useMemo, useEffect } from "react";
+import { getAccessToken } from "@/services/authService";
 import {
   Box,
   Paper,
@@ -244,8 +245,13 @@ export default function RestBuilderForm({
       }, {});
 
     try {
+      const token = await getAccessToken();
       const res = await fetch("/api/proxy", {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           url: finalUrl,
           method: method,

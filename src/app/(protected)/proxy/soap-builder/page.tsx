@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useMemo } from "react";
+import { getAccessToken } from "@/services/authService";
 import {
   Box,
   Paper,
@@ -98,7 +99,10 @@ export default function SoapTester() {
     setSelectedOp("");
 
     try {
-      const res = await fetch(`/api/proxy?url=${encodeURIComponent(wsdlUrl)}`);
+      const token = await getAccessToken();
+      const res = await fetch(`/api/proxy?url=${encodeURIComponent(wsdlUrl)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
 
