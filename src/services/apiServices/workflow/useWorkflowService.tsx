@@ -14,6 +14,7 @@ import {
   UseQueryOptions,
 } from "@tanstack/react-query";
 import type { Node, Edge } from "@xyflow/react";
+import type { OrchestratorPaginatedResponse } from "../orchestrator/types";
 
 /* =============================================================
    Interfaces
@@ -62,10 +63,8 @@ export interface WorkflowRequest {
   comment?: string;
 }
 
-export interface PaginatedResponse<T> {
-  items: T[];
-  total: number;
-}
+/** Same paging shape the orchestrator uses, so this can move to that backend unchanged. */
+type PaginatedResponse<T> = OrchestratorPaginatedResponse<T>;
 
 /* =============================================================
    LocalStorage persistence helpers

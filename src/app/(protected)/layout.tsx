@@ -1,4 +1,4 @@
-import AuthProvider from "@/providers/AuthProvider";
+import RequireAuth from "@/lib/auth/RequireAuth";
 import MyQueryClientProvider from "@/providers/MyQueryClientProvider";
 import { ToastContainer } from "react-toastify";
 import Breadcrumbs from "./components/layout/breadcrumb";
@@ -12,7 +12,7 @@ export default function ProtectedLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <AuthProvider>
+    <RequireAuth>
       <MyQueryClientProvider>
         <div className="flex h-screen">
           <Sidebar />
@@ -39,6 +39,6 @@ export default function ProtectedLayout({
         </div>
         {/* <NetworkLogPanel /> */}
       </MyQueryClientProvider>
-    </AuthProvider>
+    </RequireAuth>
   );
 }

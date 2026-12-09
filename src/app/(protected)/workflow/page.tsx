@@ -20,14 +20,13 @@ import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import SearchIcon from "@mui/icons-material/Search";
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ColumnDef, Row } from "@tanstack/react-table";
-import { toast } from "react-toastify";
 import { useRouter } from "next/navigation";
 
 import DataTable from "@/components/ui/table/DataTable";
-import useConfirm from "@/hooks/useConfirm";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import { routes } from "@/app/routes.generated";
 import useWorkflowService, {
   Workflow,
@@ -77,7 +76,7 @@ function WorkflowActionCell({
           onClick={() => {
             setAnchorEl(null);
             router.push(
-              `${routes["(protected)"].workflow.builder.index}${row.original.id}/builder`,
+              `${routes["(protected)"].workflow.index}${row.original.id}/builder`,
             );
           }}
         >
@@ -90,7 +89,8 @@ function WorkflowActionCell({
         {/* Edit */}
         <MenuItem
           component={Link}
-          href={`${routes["(protected)"].workflow.edit.index}${row.original.id}`}
+          // Placeholder: the /workflow/edit/[id] page is not built yet (route not generated).
+          href={`${routes["(protected)"].workflow.index}edit/${row.original.id}`}
           onClick={() => setAnchorEl(null)}
         >
           <ListItemIcon>
@@ -118,7 +118,6 @@ function WorkflowActionCell({
 
 /* ── Page ─────────────────────────────────────────────────────────────────── */
 export default function WorkflowListPage() {
-  const confirm = useConfirm();
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [search, setSearch] = useState("");
@@ -135,21 +134,10 @@ export default function WorkflowListPage() {
 
   const { mutateAsync: deleteWorkflow } = useDeleteWorkflow();
 
-  const handleDelete = useCallback(
-    (id: string) => {
-      confirm({
-        onConfirm: async () => {
-          await deleteWorkflow(id, {
-            onSuccess: () => {
-              toast.success("Workflow deleted");
-              refetch();
-            },
-          });
-        },
-      });
-    },
-    [confirm, deleteWorkflow, refetch],
-  );
+  const handleDelete = useDeleteWithConfirm(deleteWorkflow, {
+    entityName: "Workflow",
+    onDeleted: refetch,
+  });
 
   const handleSearch = () => {
     setSearch(searchInput);
@@ -235,7 +223,7 @@ export default function WorkflowListPage() {
           </Typography>
         </Box>
 
-        <Link href={routes["(protected)"].workflow.add.index}>
+        <Link href={routes["(protected)"].workflow.builder.index}>
           <Button variant="contained" startIcon={<AccountTreeIcon />}>
             Create Workflow
           </Button>

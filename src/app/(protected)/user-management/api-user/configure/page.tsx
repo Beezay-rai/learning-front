@@ -25,13 +25,11 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import DataTable from "@/components/ui/table/DataTable";
 import { RestApiBuilderModel } from "@/services/apiServices/core/interface/restApiBuilderModel";
-import useConfirm from "@/hooks/useConfirm";
-import { toast } from "react-toastify";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import { ApiUserModel } from "@/services/apiServices/core/interface/apiUserModel";
 import useOrchestratorApiService from "@/services/apiServices/orchestrator/useOrchestratorApiService";
 
 function ApiUserInfoList() {
-  const confirm = useConfirm();
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -47,7 +45,6 @@ function ApiUserInfoList() {
     pageSize: rowsPerPage,
   });
 
-  console.log(apiUserList, "User List");
   const handlePageChange = (event: unknown, newPage: number) => {
     setPage(newPage);
   };
@@ -61,21 +58,10 @@ function ApiUserInfoList() {
 
   const { mutateAsync } = useDeleteApiUser();
 
-  const handleDelete = (id: number) => {
-    confirm({
-      onConfirm: async () => {
-        await mutateAsync(id, {
-          onSuccess: () => {
-            toast.error("API Deleted Sucessfully !");
-            refetchApiUsers();
-          },
-          onError: () => {
-            toast.error("Error Occured  !");
-          },
-        });
-      },
-    });
-  };
+  const handleDelete = useDeleteWithConfirm(mutateAsync, {
+    entityName: "API user",
+    onDeleted: refetchApiUsers,
+  });
 
   const apiUserColumns: ColumnDef<ApiUserModel>[] = [
     {

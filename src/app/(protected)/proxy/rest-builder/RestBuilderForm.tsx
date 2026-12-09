@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useMemo, useEffect } from "react";
+import { getAccessToken } from "@/lib/auth/authService";
 import {
   Box,
   Paper,
@@ -41,7 +42,7 @@ import {
   addKeyValuePair,
   deleteKeyValuePair,
   updateKeyValuePair,
-} from "@/common/helpers/keyValueHelper";
+} from "@/lib/utils/keyValueHelper";
 import {
   AuthApiKey,
   AuthBasic,
@@ -67,7 +68,7 @@ import {
   GenericKeyValuePair,
   TypeGenericKeyValuePair,
 } from "@/services/apiServices/common/GenericKeyValuePair";
-import { methodColorMap } from "@/palette/HttpMethodColor";
+import { methodColorMap } from "@/common/constants/HttpMethodColor";
 import { Settings2 } from "lucide-react";
 
 interface ResponseData {
@@ -238,21 +239,25 @@ export default function RestBuilderForm({
     setApiLoading(true);
     setResponse(null);
     const start = performance.now();
-
-    try {
-      const test = headers?.reduce<Record<string, string>>((acc, x) => {
+    const proxyHeaders = headers?.reduce<Record<string, string>>((acc, x) => {
         acc[x.key] = x.value;
         return acc;
       }, {});
 
+    try {
+      const token = await getAccessToken();
       const res = await fetch("/api/proxy", {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           url: finalUrl,
           method: method,
           headers: {
             ...requestHeaders,
-            ...test,
+            ...proxyHeaders,
           },
           body: requestBody,
         }),
@@ -375,11 +380,9 @@ export default function RestBuilderForm({
               const payload = coreApiSchema.RestBuilder.Add.cast(data, {
                 stripUnknown: true,
               });
-              console.log(payload);
               onSubmit(payload as RestApiBuilderRequest);
             },
             (errors) => {
-              console.log("Form validation errors:", errors);
             },
           )}
         >

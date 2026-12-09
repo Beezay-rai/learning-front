@@ -1,11 +1,6 @@
-import { RootState } from "@/store/reduxStore";
-import { useSelector } from "react-redux";
+import { useAuth } from "@/lib/auth/useAuth";
 
 export const useGetUserInfo = () => {
-  const user = useSelector((state: RootState) => state.userDetail.oidc_user);
-  const fullName = user?.profile?.name || "";
-  const email = user?.profile?.email || "";
-  const scopes = user?.scopes || [];  
-
-  return { fullName, email };
+  const { profile } = useAuth();
+  return { fullName: profile?.name || "", email: profile?.email || "" };
 };

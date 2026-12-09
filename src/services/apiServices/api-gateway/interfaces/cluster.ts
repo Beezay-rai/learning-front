@@ -1,17 +1,17 @@
-import { BaseEntity } from "./common/baseEntity";
+import { AuditedEntity } from "@/common/types/api";
 
 export interface AddClusterDestination {
   name: string;
   destinationAddress: string;
 }
 
-export interface ClusterDestination extends BaseEntity {
+export interface ClusterDestination extends AuditedEntity {
   clusterId: string;
   name: string;
   destinationAddress: string;
 }
 
-export interface Cluster extends BaseEntity {
+export interface Cluster extends AuditedEntity {
   name: string;
   clusterDestination: ClusterDestination[];
 }

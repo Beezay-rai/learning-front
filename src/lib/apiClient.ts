@@ -12,6 +12,11 @@ export interface ApiClientOptions {
   baseURL: string;
   /** A friendly name for this client instance (shown in network logs) */
   name?: string;
+  /**
+   * Attach the signed-in user's access token to every request (default true).
+   * Only enable for this app's own APIs: never for third-party or user-supplied URLs.
+   */
+  withAuth?: boolean;
 }
 
 export interface ApiConfig {
@@ -98,7 +103,7 @@ export class ApiClient {
         }
         return response;
       },
-      (error) => {
+      async (error) => {
         // ── Network Log: Response Interceptor (error) ─────────────
         const config = error.config || error.response?.config;
         const id: string | undefined = config?._networkLogId;
@@ -127,7 +132,6 @@ export class ApiClient {
           });
         }
 
-        // ── Original error handling (unchanged) ───────────────────
         const customError: ApiClientError = {
           message:
             error.response?.data?.message ||
@@ -137,27 +141,45 @@ export class ApiClient {
           data: error.response?.data,
         };
 
-        switch (customError.status) {
-          case 400:
-            toast.error("Invalid Data Provided ! ");
-            break;
-          case 401:
-            console.log("Unauthorized! redirect to login");
-            break;
-          case 403:
-            console.log("Forbidden! show forbidden component");
-            break;
-          case 404:
-            console.log("Not Found  !");
-            break;
-          case 500:
-            console.log("Server error! show server error component");
-            break;
-        }
-
+        await this.handleErrorStatus(customError.status);
         return Promise.reject(customError);
       },
     );
+
+    // ── Auth: Request Interceptor ─────────────────────────────────
+    // Registered last so it runs first (axios runs request interceptors in reverse order).
+    if (options.withAuth ?? true) {
+      this.client.interceptors.request.use(async (config) => {
+        if (typeof window === "undefined" || config.headers.Authorization) {
+          return config;
+        }
+        const { getAccessToken } = await import("./auth/authService");
+        const token = await getAccessToken();
+        if (token) config.headers.Authorization = `Bearer ${token}`;
+        return config;
+      });
+    }
+  }
+
+  /** Central, user-facing handling of HTTP error statuses. */
+  private async handleErrorStatus(status?: number) {
+    if (status === undefined) {
+      toast.error("Network error: unable to reach the server.");
+    } else if (status === 400) {
+      toast.error("Invalid data provided.");
+    } else if (status === 401) {
+      // Token rejected: drop the session. <RequireAuth> then redirects to sign in.
+      toast.error("Your session has expired. Please sign in again.");
+      if (typeof window !== "undefined") {
+        const { userManager } = await import("./auth/authService");
+        await userManager.removeUser();
+      }
+    } else if (status === 403) {
+      toast.error("You don't have permission to do that.");
+    } else if (status >= 500) {
+      toast.error("Server error. Please try again later.");
+    }
+    // 404 is left to the calling page (e.g. to show a "not found" state).
   }
 
   /** Flatten axios headers object to Record<string, string> */
@@ -237,7 +259,7 @@ export class ApiClient {
     return this.client.put<T>(url, data, this.buildConfig(apiConfig));
   }
 
-  delete<T>(url: string, apiConfig?: ApiConfig, config?: AxiosRequestConfig) {
+  delete<T>(url: string, apiConfig?: ApiConfig) {
     return this.client.delete<T>(url, this.buildConfig(apiConfig));
   }
 }

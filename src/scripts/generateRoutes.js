@@ -2,7 +2,7 @@
 // const path = require("path");
 
 // const APP_DIR = path.join(__dirname, "../app");
-// const OUTPUT_FILE = path.join(APP_DIR, "routes.generated.js");
+// const OUTPUT_FILE = path.join(APP_DIR, "routes.generated.ts");
 
 // const LAYOUT_FOLDERS = ["(guest)", "(protected)", "(public)"];
 // const SKIP_FOLDERS = ["components", "providers", "common", "api"];
@@ -102,7 +102,7 @@
 //   "export const routes = " + JSON.stringify(routes, null, 2) + ";\n"
 // );
 
-// console.log("✅ routes.generated.js created successfully!");
+// console.log("✅ routes.generated.ts created successfully!");
 
 // src/scripts/generateRoutes.js
 const req = module.require.bind(module);
@@ -110,7 +110,7 @@ const fs = req("fs");
 const path = req("path");
 
 const APP_DIR = path.join(__dirname, "../app");
-const OUTPUT_FILE = path.join(APP_DIR, "routes.generated.js");
+const OUTPUT_FILE = path.join(APP_DIR, "routes.generated.ts");
 
 // Layout folders to ignore in URLs
 const LAYOUT_FOLDERS = ["(guest)", "(protected)", "(public)"];
@@ -214,6 +214,18 @@ function generateRoutes(dir, parentUrl = "") {
     const nestedRoutes = generateRoutes(folderPath, routePath);
     Object.assign(routeObj, nestedRoutes);
 
+    // pages under a dynamic folder (e.g. api-user/[id]/keys) keep the "[id]"
+    // placeholder in their path; callers replace it. Never override a real child.
+    for (const dyn of children.filter((d) => /^\[.*\]$/.test(d.name))) {
+      const dynRoutes = generateRoutes(
+        path.join(folderPath, dyn.name),
+        `${routePath}/${dyn.name}`,
+      );
+      for (const [key, value] of Object.entries(dynRoutes)) {
+        if (!(key in routeObj)) routeObj[key] = value;
+      }
+    }
+
     if (Object.keys(routeObj).length > 0) {
       routes[name] = routeObj;
     }
@@ -230,4 +242,4 @@ fs.writeFileSync(
   "export const routes = " + JSON.stringify(routes, null, 2) + ";\n",
 );
 
-console.log("✅ routes.generated.js created successfully!");
+console.log("✅ routes.generated.ts created successfully!");

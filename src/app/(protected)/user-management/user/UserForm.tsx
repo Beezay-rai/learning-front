@@ -21,7 +21,7 @@ import {
 } from "@/services/apiServices/idsrv/interface/UserModel";
 import { idsrvApiSchema } from "@/services/apiServices/idsrv/schema/idsrvApiSchema";
 import FormSelect from "@/components/molecules/FormSelect";
-import FormUtility from "@/utils/formUtility";
+import FormUtility from "@/lib/utils/formUtility";
 import { UserType } from "@/services/apiServices/idsrv/enums/UserType";
 import FormRoleSelect from "@/components/molecules/FormRoleSelect";
 import FormShell from "@/components/molecules/FormShell";
@@ -52,7 +52,6 @@ export default function UserForm({
   return (
     <FormProvider {...formMethods}>
       <FormShell title={isAdd ? "Add System User" : "Update System User"} description="Set the user's profile, role, and contact details." component="form" onSubmit={formMethods.handleSubmit(onSubmit, (errors) => {
-          console.log("❌ Form Submission Errors:", errors);
         })}>
         <Grid
           container
