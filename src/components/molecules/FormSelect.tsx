@@ -55,7 +55,6 @@ function FormSelect(props: FormSelectProps) {
             name={name}
             label={label}
             onChange={(e) => {
-              console.log(e);
               field.onChange(e);
             }}
             size={size}

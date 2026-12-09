@@ -380,11 +380,9 @@ export default function RestBuilderForm({
               const payload = coreApiSchema.RestBuilder.Add.cast(data, {
                 stripUnknown: true,
               });
-              console.log(payload);
               onSubmit(payload as RestApiBuilderRequest);
             },
             (errors) => {
-              console.log("Form validation errors:", errors);
             },
           )}
         >

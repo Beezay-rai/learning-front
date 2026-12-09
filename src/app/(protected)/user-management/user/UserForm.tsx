@@ -52,7 +52,6 @@ export default function UserForm({
   return (
     <FormProvider {...formMethods}>
       <FormShell title={isAdd ? "Add System User" : "Update System User"} description="Set the user's profile, role, and contact details." component="form" onSubmit={formMethods.handleSubmit(onSubmit, (errors) => {
-          console.log("❌ Form Submission Errors:", errors);
         })}>
         <Grid
           container

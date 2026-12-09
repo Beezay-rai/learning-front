@@ -21,7 +21,6 @@ export default function AddAppUser() {
       },
       onError: (err) => {
         toast.error("Failed to create User  !");
-        console.log(err);
       },
     });
   };

@@ -235,7 +235,6 @@ function RestApiBuilderList() {
         onClose={() => setConfigureModalOpen(false)}
         onUpdate={(data) => {
           // Handle configuration update
-          console.log("Configuration updated:", data);
         }}
       />
 

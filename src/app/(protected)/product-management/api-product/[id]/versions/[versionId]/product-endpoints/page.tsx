@@ -33,7 +33,6 @@ function ProductApiEndpointPage() {
   const productId = Number(params?.id);
   const versionId = Number(params?.versionId);
 
-  console.log("[ProductApiEndpointPage] params:", params, "productId:", productId, "versionId:", versionId);
 
   const [modal, setModal] = useState<{
     open: boolean;

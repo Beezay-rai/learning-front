@@ -35,7 +35,6 @@ export default function AddAppRole() {
       },
       onError: (err) => {
         toast.error("Failed to create Role  !");
-        console.log(err);
       },
     });
   };
