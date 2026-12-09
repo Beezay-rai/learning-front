@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useMemo } from "react";
-import { getAccessToken } from "@/services/authService";
+import { getAccessToken } from "@/lib/auth/authService";
 import {
   Box,
   Paper,

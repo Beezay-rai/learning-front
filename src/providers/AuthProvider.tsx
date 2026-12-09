@@ -1,71 +1,50 @@
 "use client";
 
-import { getValidUser, mapUser, userManager } from "@/services/authService";
-import { setOIDCUser } from "@/store/appSlices";
-import { useEffect, useState } from "react";
-import { useDispatch } from "react-redux";
-import Loading from "@/app/loading";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { User } from "oidc-client-ts";
+import { getValidUser, userManager } from "@/lib/auth/authService";
+import { AuthContext, AuthState } from "@/lib/auth/AuthContext";
 
+/**
+ * Keeps the OIDC user in React state for the whole app.
+ * Does not redirect: protected routes are guarded by <RequireAuth>.
+ */
 export default function AuthProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const dispatch = useDispatch();
-  const router = useRouter();
 
   useEffect(() => {
     let isMounted = true;
-
-    const signOutLocally = () => {
-      dispatch(setOIDCUser(null));
-      router.replace("/");
+    const update = (next: User | null) => {
+      if (isMounted) setUser(next);
     };
 
-    const loadUser = async () => {
-      try {
-        // Tries a silent renew when the stored token has expired.
-        const user = await getValidUser();
-        if (!isMounted) return;
-
-        if (user) {
-          dispatch(setOIDCUser(mapUser(user)));
-          setIsLoading(false);
-        } else {
-          signOutLocally();
-        }
-      } catch (error) {
+    // Tries a silent renew when the stored token has expired.
+    getValidUser()
+      .then(update)
+      .catch((error) => {
         console.error("Error loading user:", error);
-        if (isMounted) signOutLocally();
-      }
-    };
+        update(null);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
 
-    loadUser();
-
-    const onUserLoaded = (user: User) => {
-      dispatch(setOIDCUser(mapUser(user)));
-    };
-
-    const onUserUnloaded = () => {
-      dispatch(setOIDCUser(null));
-    };
+    const onUserLoaded = (loaded: User) => update(loaded);
+    const onUserUnloaded = () => update(null);
 
     // Fired when automatic silent renew could not refresh the token.
     const onSilentRenewError = async () => {
       await userManager.removeUser();
-      if (isMounted) signOutLocally();
+      update(null);
     };
 
     // Fired if the token expires without a successful renew.
-    const onAccessTokenExpired = async () => {
-      const user = await getValidUser();
-      if (!isMounted) return;
-      if (user) dispatch(setOIDCUser(mapUser(user)));
-      else signOutLocally();
-    };
+    const onAccessTokenExpired = async () => update(await getValidUser());
 
     userManager.events.addUserLoaded(onUserLoaded);
     userManager.events.addUserUnloaded(onUserUnloaded);
@@ -79,15 +58,12 @@ export default function AuthProvider({
       userManager.events.removeSilentRenewError(onSilentRenewError);
       userManager.events.removeAccessTokenExpired(onAccessTokenExpired);
     };
-  }, [dispatch, router]);
+  }, []);
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <Loading />
-      </div>
-    );
-  }
+  const value = useMemo<AuthState>(
+    () => ({ user, isLoading, isAuthenticated: user !== null }),
+    [user, isLoading],
+  );
 
-  return <>{children}</>;
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

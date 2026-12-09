@@ -5,8 +5,6 @@ import {
   UseQueryOptions,
 } from "@tanstack/react-query";
 import { gatewayApi } from "@/lib/apis";
-import { ApiConfig } from "@/lib/apiClient";
-import { useAuth } from "@/lib/auth/useAuth";
 
 import {
   RouteRequest,
@@ -24,12 +22,7 @@ import { PaginationRequest } from "../common/PaginationModel";
 
 export default function useApiGatewayService() {
   const queryClient = useQueryClient();
-  const { oidc_user } = useAuth();
 
-  const apiConfig: ApiConfig = {
-    auth_type: "Bearer",
-    auth_token: oidc_user?.access_token,
-  };
 
   // --------------------
   // QUERY KEYS
@@ -48,7 +41,6 @@ export default function useApiGatewayService() {
     (
       await gatewayApi.get<GatewayApiDataResponse<PaginatedResponse<Route>>>(
         "/v1/routes",
-        apiConfig,
       )
     ).data;
 
@@ -56,7 +48,6 @@ export default function useApiGatewayService() {
     (
       await gatewayApi.get<GatewayApiDataResponse<Route>>(
         `/v1/routes/${id}`,
-        apiConfig,
       )
     ).data;
 
@@ -64,7 +55,6 @@ export default function useApiGatewayService() {
     (
       await gatewayApi.get<GatewayApiDataResponse<RouteConfigure>>(
         `/v1/routes/${id}/configure`,
-        apiConfig,
       )
     ).data;
   const configureRouteById = async ({
@@ -78,7 +68,6 @@ export default function useApiGatewayService() {
       await gatewayApi.post<GatewayApiDataResponse<Route>>(
         `/v1/routes/${id}/configure`,
         payload,
-        apiConfig,
       )
     ).data;
 
@@ -87,7 +76,6 @@ export default function useApiGatewayService() {
       await gatewayApi.post<GatewayApiDataResponse<Route>>(
         "/v1/routes",
         payload,
-        apiConfig,
       )
     ).data;
 
@@ -102,12 +90,11 @@ export default function useApiGatewayService() {
       await gatewayApi.put<GatewayApiDataResponse<Route>>(
         `/v1/routes/${routeId}`,
         payload,
-        apiConfig,
       )
     ).data;
 
   const deleteRoute = async (id: number) =>
-    (await gatewayApi.delete<GatewayApiResponse>(`/v1/routes/${id}`, apiConfig))
+    (await gatewayApi.delete<GatewayApiResponse>(`/v1/routes/${id}`))
       .data;
 
   // --------------------
@@ -199,7 +186,7 @@ export default function useApiGatewayService() {
     (
       await gatewayApi.get<GatewayApiDataResponse<PaginatedResponse<Cluster>>>(
         "/v1/clusters",
-        { ...apiConfig, axios_config: { params: pagination } },
+        { axios_config: { params: pagination } },
       )
     ).data;
 
@@ -207,7 +194,6 @@ export default function useApiGatewayService() {
     (
       await gatewayApi.get<GatewayApiDataResponse<Cluster>>(
         `/v1/clusters/${id}`,
-        apiConfig,
       )
     ).data;
 
@@ -216,7 +202,6 @@ export default function useApiGatewayService() {
       await gatewayApi.post<GatewayApiDataResponse<Cluster>>(
         "/v1/clusters",
         payload,
-        apiConfig,
       )
     ).data;
 
@@ -231,7 +216,6 @@ export default function useApiGatewayService() {
       await gatewayApi.put<GatewayApiDataResponse<Cluster>>(
         `/v1/clusters/${clusterId}`,
         payload,
-        apiConfig,
       )
     ).data;
 
@@ -239,7 +223,6 @@ export default function useApiGatewayService() {
     (
       await gatewayApi.delete<GatewayApiResponse>(
         `/v1/clusters/${id}`,
-        apiConfig,
       )
     ).data;
 

@@ -10,7 +10,7 @@
 // } from "@mui/material";
 // import { useRouter } from "next/navigation";
 // import { LogIn } from "lucide-react";
-// import { signinRedirect } from "@/services/authService";
+// import { signinRedirect } from "@/lib/auth/authService";
 
 // export default function HomePage() {
 //   const handleLogin = () => {
@@ -123,7 +123,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { signinRedirect } from "@/services/authService";
+import { signinRedirect } from "@/lib/auth/authService";
 
 const display = Space_Grotesk({
   subsets: ["latin"],

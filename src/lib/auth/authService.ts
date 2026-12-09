@@ -1,6 +1,12 @@
 "use client";
-import { User, UserManager, UserManagerSettings } from "oidc-client-ts";
-import { WebStorageStateStore } from "oidc-client-ts";
+import {
+  User,
+  UserManager,
+  UserManagerSettings,
+  WebStorageStateStore,
+} from "oidc-client-ts";
+
+const isBrowser = typeof window !== "undefined";
 const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
 const config: UserManagerSettings = {
@@ -16,7 +22,10 @@ const config: UserManagerSettings = {
   scope: "openid profile email api.read api.write",
   refreshTokenAllowedScope: "api.read api.write",
   // sessionStorage: tokens are cleared when the tab closes and are not shared across tabs.
-  userStore: new WebStorageStateStore({ store: window.sessionStorage }),
+  // Guarded so this module can be evaluated during server-side rendering.
+  ...(isBrowser && {
+    userStore: new WebStorageStateStore({ store: window.sessionStorage }),
+  }),
 };
 
 export const userManager = new UserManager(config);
@@ -26,15 +35,6 @@ export const signinRedirect = () => userManager.signinRedirect();
 export const signinCallback = () => userManager.signinRedirectCallback();
 
 export const signoutRedirect = () => userManager.signoutRedirect();
-
-/** Plain, serializable snapshot of the OIDC user kept in app state (memory only). */
-export const mapUser = (user: User) => ({
-  access_token: user.access_token,
-  id_token: user.id_token,
-  refresh_token: user.refresh_token,
-  expires_at: user.expires_at,
-  profile: user.profile,
-});
 
 /**
  * Returns a valid user, trying a silent renew if the current token has expired.
@@ -57,7 +57,7 @@ export async function getAccessToken(): Promise<string | null> {
 }
 
 // Clean up tokens left in localStorage by earlier versions of the app.
-if (typeof window !== "undefined") {
+if (isBrowser) {
   window.localStorage.removeItem("persist:storeToolkit");
   Object.keys(window.localStorage)
     .filter((key) => key.startsWith("oidc.user:"))

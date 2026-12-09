@@ -19,9 +19,7 @@ import {
   PaginatedResponse,
 } from "../common/PaginationModel";
 import { coreApi, idsrvApi } from "@/lib/apis";
-import { ApiConfig } from "@/lib/apiClient";
 import { useGetUserInfo } from "@/hooks/useGetUserInfo";
-import { useAuth } from "@/lib/auth/useAuth";
 
 export default function useCoreApiService() {
   const queryClient = useQueryClient();
@@ -30,12 +28,7 @@ export default function useCoreApiService() {
     restApiBuilders: ["core", "restApiBuilders"] as const,
     restApiBuilderById: (id: number) => ["core", "restApiBuilder", id] as const,
   };
-  const { oidc_user } = useAuth();
 
-  const apiConfig: ApiConfig = {
-    auth_type: "Bearer",
-    auth_token: oidc_user?.access_token,
-  };
 
   const getRestApiBuilders = async (
     pagination: PaginationRequest = new PaginationRequest(),

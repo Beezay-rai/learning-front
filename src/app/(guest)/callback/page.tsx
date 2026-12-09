@@ -1,20 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
-import { useDispatch } from "react-redux";
 import { useRouter } from "next/navigation";
 import { CircularProgress, Box, Typography } from "@mui/material";
-import { mapUser, signinCallback } from "@/services/authService";
-import { setOIDCUser } from "@/store/appSlices";
+import { signinCallback } from "@/lib/auth/authService";
 
 export default function CallbackPage() {
-  const dispatch = useDispatch();
   const router = useRouter();
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const user = await signinCallback();
-        dispatch(setOIDCUser(mapUser(user)));
+        await signinCallback();
         router.push("/dashboard");
       } catch (err) {
         console.error("Error during signin callback:", err);
@@ -23,7 +19,7 @@ export default function CallbackPage() {
     };
 
     fetchData();
-  }, [dispatch, router]);
+  }, [router]);
 
   return (
     <Box
