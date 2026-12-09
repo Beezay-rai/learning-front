@@ -7,7 +7,7 @@ import {
   STATE_PALETTE,
   TOKEN,
   type StateType,
-} from "./WorkflowNodes";
+} from "./nodes";
 
 interface NodePreviewProps {
   type: StateType;

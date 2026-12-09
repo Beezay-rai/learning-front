@@ -8,7 +8,7 @@ import {
   STATE_PALETTE,
   type StateType,
   type PaletteItem,
-} from "./WorkflowNodes";
+} from "./nodes";
 
 interface NodePaletteProps {
   onDragStart?: (nodeType: StateType) => void;

@@ -1,5 +1,5 @@
 import * as yup from "yup";
-import type { StateType } from "@/app/(protected)/workflow/components/WorkflowNodes";
+import type { StateType } from "@/app/(protected)/workflow/components/nodes";
 
 /* ──────────────────────────────────────────────────────────────
    Common shape shared by all node types

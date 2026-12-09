@@ -5,7 +5,7 @@
  */
 
 import type { Edge, Node } from "@xyflow/react";
-import type { StateType } from "../components/WorkflowNodes";
+import type { StateType } from "../components/nodes";
 import {
   buildNodeJson,
   type ConditionBranch,
