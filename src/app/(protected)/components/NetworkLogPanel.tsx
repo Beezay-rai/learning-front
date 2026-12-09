@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useState, useSyncExternalStore, useRef, useCallback, useEffect } from "react";
+import React, {
+    useState,
+    useSyncExternalStore,
+    useRef,
+    useCallback,
+} from "react";
 import {
     Alert,
     Box,
-    Button,
     Chip,
     Divider,
     Fab,
@@ -22,78 +26,12 @@ import {
 import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import SearchIcon from "@mui/icons-material/Search";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import ExpandLessIcon from "@mui/icons-material/ExpandLess";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import NetworkCheckIcon from "@mui/icons-material/NetworkCheck";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import CloseIcon from "@mui/icons-material/Close";
-import MinimizeIcon from "@mui/icons-material/Minimize";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import DragHandleIcon from "@mui/icons-material/DragHandle";
-import {
-    networkLogStore,
-    type NetworkLogEntry,
-} from "@/lib/networkLogStore";
-
-// ─── Helpers ──────────────────────────────────────────────────────────
-
-const METHOD_COLORS: Record<string, string> = {
-    GET: "#10b981", POST: "#3b82f6", PUT: "#f59e0b",
-    PATCH: "#8b5cf6", DELETE: "#ef4444", OPTIONS: "#64748b",
-};
-
-const SOURCE_COLORS: Record<string, string> = {
-    "Core API": "#6366f1", "Identity Server": "#ec4899",
-    "Gateway API": "#06b6d4", "Orchestrator API": "#f97316",
-};
-
-function statusColor(s: number | null): "success" | "warning" | "error" | "default" {
-    if (s === null) return "default";
-    if (s < 300) return "success";
-    if (s < 400) return "warning";
-    return "error";
-}
-
-function statusIcon(s: number | null) {
-    if (s === null) return <InfoOutlinedIcon fontSize="small" sx={{ color: "#94a3b8" }} />;
-    if (s < 300) return <CheckCircleOutlineIcon fontSize="small" sx={{ color: "#10b981" }} />;
-    if (s < 400) return <WarningAmberIcon fontSize="small" sx={{ color: "#f59e0b" }} />;
-    return <ErrorOutlineIcon fontSize="small" sx={{ color: "#ef4444" }} />;
-}
-
-function formatBytes(bytes: number | null): string {
-    if (bytes === null || bytes === 0) return "—";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-function formatDuration(ms: number | null): string {
-    if (ms === null) return "pending…";
-    if (ms < 1000) return `${Math.round(ms)} ms`;
-    return `${(ms / 1000).toFixed(2)} s`;
-}
-
-function formatTime(ts: number): string {
-    return new Date(ts).toLocaleTimeString("en-US", {
-        hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit",
-    });
-}
-
-function tryPrettyJson(data: unknown): string {
-    if (data === null || data === undefined) return "";
-    if (typeof data === "string") {
-        try { return JSON.stringify(JSON.parse(data), null, 2); } catch { return data; }
-    }
-    try { return JSON.stringify(data, null, 2); } catch { return String(data); }
-}
-
-type MethodFilter = "ALL" | "GET" | "POST" | "PUT" | "DELETE";
-type StatusFilter = "ALL" | "2xx" | "3xx" | "4xx" | "5xx" | "ERR";
+import { networkLogStore, type NetworkLogEntry } from "@/lib/networkLogStore";
+import { MethodFilter, StatusFilter, METHOD_COLORS, SOURCE_COLORS, statusColor, statusIcon, formatBytes, formatDuration, tryPrettyJson } from "@/lib/networkLogFormat";
 
 // ─── Main Exported Component ──────────────────────────────────────────
 
