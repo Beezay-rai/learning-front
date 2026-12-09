@@ -10,7 +10,7 @@ import DataTable from "@/components/ui/table/DataTable";
 import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import useIdsrvService from "@/services/apiServices/idsrv/useIdsrvService";
 import { ApiScopeModel, IdentityClientModel } from "@/services/apiServices/idsrv/interface/IdentityConfigModel";
-import { PaginationRequest } from "@/services/apiServices/common/PaginationModel";
+import { PaginationRequest } from "@/common/types/api";
 
 function getTableData<T>(data: T[] | { items?: T[] } | undefined): T[] {
   return Array.isArray(data) ? data : data?.items ?? [];

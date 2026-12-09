@@ -6,8 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { idsrvApi } from "@/lib/apis";
 import { idsrvApiRoutes } from "./idsrvApiRoutes";
-import { PaginatedResponse, PaginationRequest } from "../common/PaginationModel";
-import { IdsrvApiDataResponse, IdsrvApiResponse } from "./interface/IdsrvApiResponse";
+import { PaginatedResponse, PaginationRequest, ApiDataResponse, ApiResponse } from "@/common/types/api";
 import {
   AddApiScopeRequest,
   ApiScopeModel,
@@ -20,7 +19,7 @@ const getAllApiScopes = async (
 ) =>
   (
     await idsrvApi.get<
-      IdsrvApiDataResponse<PaginatedResponse<ApiScopeModel>>
+      ApiDataResponse<PaginatedResponse<ApiScopeModel>>
     >(idsrvApiRoutes.apiScopes, {
       axios_config: {
         params: pagination,
@@ -30,14 +29,14 @@ const getAllApiScopes = async (
 
 const getApiScopeById = async (id: number) =>
   (
-    await idsrvApi.get<IdsrvApiDataResponse<ApiScopeModel>>(
+    await idsrvApi.get<ApiDataResponse<ApiScopeModel>>(
       `${idsrvApiRoutes.apiScopes}/${id}`,
     )
   ).data;
 
 const addApiScope = async (payload: AddApiScopeRequest) =>
   (
-    await idsrvApi.post<IdsrvApiDataResponse<ApiScopeModel>>(
+    await idsrvApi.post<ApiDataResponse<ApiScopeModel>>(
       idsrvApiRoutes.apiScopes,
       payload,
     )
@@ -51,7 +50,7 @@ const updateApiScope = async ({
   payload: UpdateApiScopeRequest;
 }) =>
   (
-    await idsrvApi.put<IdsrvApiDataResponse<ApiScopeModel>>(
+    await idsrvApi.put<ApiDataResponse<ApiScopeModel>>(
       `${idsrvApiRoutes.apiScopes}/${id}`,
       payload,
     )
@@ -59,7 +58,7 @@ const updateApiScope = async ({
 
 const deleteApiScope = async (id: number) =>
   (
-    await idsrvApi.delete<IdsrvApiResponse>(
+    await idsrvApi.delete<ApiResponse>(
       `${idsrvApiRoutes.apiScopes}/${id}`,
     )
   ).data;
@@ -68,7 +67,7 @@ export const useGetApiScopes = (
   pagination?: PaginationRequest,
   options?: Omit<
     UseQueryOptions<
-      IdsrvApiDataResponse<PaginatedResponse<ApiScopeModel>>,
+      ApiDataResponse<PaginatedResponse<ApiScopeModel>>,
       Error
     >,
     "queryKey" | "queryFn"
@@ -83,7 +82,7 @@ export const useGetApiScopes = (
 export const useGetApiScopeById = (
   id: number,
   options?: Omit<
-    UseQueryOptions<IdsrvApiDataResponse<ApiScopeModel>, Error>,
+    UseQueryOptions<ApiDataResponse<ApiScopeModel>, Error>,
     "queryKey" | "queryFn"
   >,
 ) =>

@@ -1,11 +1,11 @@
 import { HttpMethod } from "@/common/types/httpmethod";
-import { BaseEntity } from "../../api-gateway/interfaces/common/baseEntity";
+import { AuditedEntity } from "@/common/types/api";
 import {
   GenericKeyValuePair,
   TypeGenericKeyValuePair,
 } from "../../common/GenericKeyValuePair";
 
-export interface RestApiBuilderModel extends BaseEntity {
+export interface RestApiBuilderModel extends AuditedEntity {
   name: string;
   url: string;
   method: HttpMethod;

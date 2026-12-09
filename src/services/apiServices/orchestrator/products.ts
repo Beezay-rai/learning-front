@@ -5,10 +5,10 @@ import {
   UseQueryOptions,
 } from "@tanstack/react-query";
 import { orchestratorApi } from "@/lib/apis";
-import { PaginationRequest } from "../common/PaginationModel";
+import { PaginationRequest } from "@/common/types/api";
 import {
   Product,
-  PaginatedResponse,
+  OrchestratorPaginatedResponse,
   ApiDataResponse,
 } from "./types";
 import { orchestratorApiRoutes } from "./orchestratorApiRoutes";
@@ -16,7 +16,7 @@ import { ORCHESTRATOR_QUERY_KEYS } from "./queryKeys";
 
 const getProducts = async (pagination?: PaginationRequest) =>
   (
-    await orchestratorApi.get<ApiDataResponse<PaginatedResponse<Product>>>(
+    await orchestratorApi.get<ApiDataResponse<OrchestratorPaginatedResponse<Product>>>(
       orchestratorApiRoutes.products,
       {
         axios_config: { params: pagination },
@@ -63,7 +63,7 @@ const deleteProduct = async (id: number) =>
 export const useGetApiProducts = (
   pagination?: PaginationRequest,
   options?: Omit<
-    UseQueryOptions<ApiDataResponse<PaginatedResponse<Product>>, Error>,
+    UseQueryOptions<ApiDataResponse<OrchestratorPaginatedResponse<Product>>, Error>,
     "queryKey" | "queryFn"
   >,
 ) =>

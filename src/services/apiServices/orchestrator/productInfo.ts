@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { orchestratorApi } from "@/lib/apis";
 import {
-  PaginatedResponse,
+  OrchestratorPaginatedResponse,
   ApiDataResponse,
   ProductInfo,
   ProductInfoRequest,
@@ -18,7 +18,7 @@ import { ORCHESTRATOR_QUERY_KEYS } from "./queryKeys";
 const getProductInfoList = async (productId: number) =>
   (
     await orchestratorApi.get<
-      ApiDataResponse<PaginatedResponse<ProductInfo>>
+      ApiDataResponse<OrchestratorPaginatedResponse<ProductInfo>>
     >(orchestratorApiRoutes.productInfo(productId))
   ).data;
 
@@ -38,7 +38,7 @@ const addProductInfo = async ({
 }) =>
   (
     await orchestratorApi.post<
-      ApiDataResponse<PaginatedResponse<ProductInfo>>
+      ApiDataResponse<OrchestratorPaginatedResponse<ProductInfo>>
     >(orchestratorApiRoutes.productInfo(productId), payload)
   ).data;
 

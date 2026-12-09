@@ -11,8 +11,8 @@ import {
   ApiUserKeyModel,
   ApiUserKeyRequest,
 } from "../core/interface/apiUserModel";
-import { PaginationRequest } from "../common/PaginationModel";
-import { PaginatedResponse, ApiDataResponse } from "./types";
+import { PaginationRequest } from "@/common/types/api";
+import { OrchestratorPaginatedResponse, ApiDataResponse } from "./types";
 import { orchestratorApiRoutes } from "./orchestratorApiRoutes";
 import { ORCHESTRATOR_QUERY_KEYS } from "./queryKeys";
 
@@ -21,7 +21,7 @@ const getApiUsers = async (
 ) =>
   (
     await orchestratorApi.get<
-      ApiDataResponse<PaginatedResponse<ApiUserModel>>
+      ApiDataResponse<OrchestratorPaginatedResponse<ApiUserModel>>
     >(orchestratorApiRoutes.api_users, {
       axios_config: { params: pagination },
     })
@@ -69,7 +69,7 @@ const getApiUserKeys = async (
 ) =>
   (
     await orchestratorApi.get<
-      ApiDataResponse<PaginatedResponse<ApiUserKeyModel>>
+      ApiDataResponse<OrchestratorPaginatedResponse<ApiUserKeyModel>>
     >(orchestratorApiRoutes.apiUserKeys(api_user_id), {
       axios_config: { params: pagination },
     })
@@ -92,7 +92,7 @@ const generateApiUserKey = async ({
 export const useGetApiUsers = (
   pagination?: PaginationRequest,
   options?: Omit<
-    UseQueryOptions<ApiDataResponse<PaginatedResponse<ApiUserModel>>, Error>,
+    UseQueryOptions<ApiDataResponse<OrchestratorPaginatedResponse<ApiUserModel>>, Error>,
     "queryKey" | "queryFn"
   >,
 ) =>
@@ -162,7 +162,7 @@ export const useGetApiUserKeys = (
   pagination?: PaginationRequest,
   options?: Omit<
     UseQueryOptions<
-      ApiDataResponse<PaginatedResponse<ApiUserKeyModel>>,
+      ApiDataResponse<OrchestratorPaginatedResponse<ApiUserKeyModel>>,
       Error
     >,
     "queryKey" | "queryFn"

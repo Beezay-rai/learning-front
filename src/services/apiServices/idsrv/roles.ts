@@ -6,8 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { idsrvApi } from "@/lib/apis";
 import { idsrvApiRoutes } from "./idsrvApiRoutes";
-import { PaginatedResponse, PaginationRequest } from "../common/PaginationModel";
-import { IdsrvApiDataResponse, IdsrvApiResponse } from "./interface/IdsrvApiResponse";
+import { PaginatedResponse, PaginationRequest, ApiDataResponse, ApiResponse } from "@/common/types/api";
 import {
   AddRoleRequest,
   GetAllRoleFilterModel,
@@ -20,7 +19,7 @@ const getAllRoles = async (
   filter: GetAllRoleFilterModel = new PaginationRequest(),
 ) =>
   (
-    await idsrvApi.get<IdsrvApiDataResponse<PaginatedResponse<RoleModel>>>(
+    await idsrvApi.get<ApiDataResponse<PaginatedResponse<RoleModel>>>(
       idsrvApiRoutes.roles,
       {
         axios_config: {
@@ -32,14 +31,14 @@ const getAllRoles = async (
 
 const getRoleById = async (id: number) =>
   (
-    await idsrvApi.get<IdsrvApiDataResponse<RoleModel>>(
+    await idsrvApi.get<ApiDataResponse<RoleModel>>(
       `${idsrvApiRoutes.roles}/${id}`,
     )
   ).data;
 
 const addRole = async (payload: AddRoleRequest) =>
   (
-    await idsrvApi.post<IdsrvApiDataResponse<RoleModel>>(
+    await idsrvApi.post<ApiDataResponse<RoleModel>>(
       idsrvApiRoutes.roles,
       payload,
     )
@@ -53,7 +52,7 @@ const updateRole = async ({
   payload: UpdateRoleRequest;
 }) =>
   (
-    await idsrvApi.put<IdsrvApiDataResponse<RoleModel>>(
+    await idsrvApi.put<ApiDataResponse<RoleModel>>(
       `${idsrvApiRoutes.roles}/${id}`,
       payload,
     )
@@ -61,7 +60,7 @@ const updateRole = async ({
 
 const deleteRole = async (id: number) =>
   (
-    await idsrvApi.delete<IdsrvApiResponse>(
+    await idsrvApi.delete<ApiResponse>(
       `${idsrvApiRoutes.roles}/${id}`,
     )
   ).data;
@@ -71,7 +70,7 @@ export const useGetRoles = (
   filter?: GetAllRoleFilterModel,
   options?: Omit<
     UseQueryOptions<
-      IdsrvApiDataResponse<PaginatedResponse<RoleModel>>,
+      ApiDataResponse<PaginatedResponse<RoleModel>>,
       Error
     >,
     "queryKey" | "queryFn"
@@ -86,7 +85,7 @@ export const useGetRoles = (
 export const useGetRoleById = (
   id: number,
   options?: Omit<
-    UseQueryOptions<IdsrvApiDataResponse<RoleModel>, Error>,
+    UseQueryOptions<ApiDataResponse<RoleModel>, Error>,
     "queryKey" | "queryFn"
   >,
 ) =>

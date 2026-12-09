@@ -6,20 +6,19 @@ import {
 } from "@tanstack/react-query";
 import { idsrvApi } from "@/lib/apis";
 import { idsrvApiRoutes } from "./idsrvApiRoutes";
-import { PaginatedResponse, PaginationRequest } from "../common/PaginationModel";
+import { PaginatedResponse, PaginationRequest, ApiDataResponse, ApiResponse } from "@/common/types/api";
 import {
   AddUserRequest,
   UpdateUserRequest,
   UserModel,
 } from "./interface/UserModel";
-import { IdsrvApiDataResponse, IdsrvApiResponse } from "./interface/IdsrvApiResponse";
 import { IDSRV_QUERY_KEYS } from "./queryKeys";
 
 const getAllUsers = async (
   pagination: PaginationRequest = new PaginationRequest(),
 ) =>
   (
-    await idsrvApi.get<IdsrvApiDataResponse<PaginatedResponse<UserModel>>>(
+    await idsrvApi.get<ApiDataResponse<PaginatedResponse<UserModel>>>(
       idsrvApiRoutes.users,
       {
         axios_config: {
@@ -31,14 +30,14 @@ const getAllUsers = async (
 
 const getUserById = async (id: number) =>
   (
-    await idsrvApi.get<IdsrvApiDataResponse<UserModel>>(
+    await idsrvApi.get<ApiDataResponse<UserModel>>(
       `${idsrvApiRoutes.users}/${id}`,
     )
   ).data;
 
 const addUser = async (payload: AddUserRequest) =>
   (
-    await idsrvApi.post<IdsrvApiDataResponse<UserModel>>(
+    await idsrvApi.post<ApiDataResponse<UserModel>>(
       idsrvApiRoutes.users,
       payload,
     )
@@ -52,7 +51,7 @@ const updateUser = async ({
   payload: UpdateUserRequest;
 }) =>
   (
-    await idsrvApi.put<IdsrvApiDataResponse<UserModel>>(
+    await idsrvApi.put<ApiDataResponse<UserModel>>(
       `${idsrvApiRoutes.users}/${id}`,
       payload,
     )
@@ -60,7 +59,7 @@ const updateUser = async ({
 
 const deleteUser = async (id: number) =>
   (
-    await idsrvApi.delete<IdsrvApiResponse>(
+    await idsrvApi.delete<ApiResponse>(
       `${idsrvApiRoutes.users}/${id}`,
     )
   ).data;
@@ -70,7 +69,7 @@ export const useGetUsers = (
   pagination?: PaginationRequest,
   options?: Omit<
     UseQueryOptions<
-      IdsrvApiDataResponse<PaginatedResponse<UserModel>>,
+      ApiDataResponse<PaginatedResponse<UserModel>>,
       Error
     >,
     "queryKey" | "queryFn"
@@ -85,7 +84,7 @@ export const useGetUsers = (
 export const useGetUserById = (
   id: number,
   options?: Omit<
-    UseQueryOptions<IdsrvApiDataResponse<UserModel>, Error>,
+    UseQueryOptions<ApiDataResponse<UserModel>, Error>,
     "queryKey" | "queryFn"
   >,
 ) =>

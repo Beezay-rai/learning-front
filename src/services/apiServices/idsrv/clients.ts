@@ -6,8 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { idsrvApi } from "@/lib/apis";
 import { idsrvApiRoutes } from "./idsrvApiRoutes";
-import { PaginatedResponse, PaginationRequest } from "../common/PaginationModel";
-import { IdsrvApiDataResponse, IdsrvApiResponse } from "./interface/IdsrvApiResponse";
+import { PaginatedResponse, PaginationRequest, ApiDataResponse, ApiResponse } from "@/common/types/api";
 import {
   AddIdentityClientRequest,
   IdentityClientModel,
@@ -20,7 +19,7 @@ const getAllClients = async (
 ) =>
   (
     await idsrvApi.get<
-      IdsrvApiDataResponse<PaginatedResponse<IdentityClientModel>>
+      ApiDataResponse<PaginatedResponse<IdentityClientModel>>
     >(idsrvApiRoutes.clients, {
       axios_config: {
         params: pagination,
@@ -30,14 +29,14 @@ const getAllClients = async (
 
 const getClientById = async (id: number) =>
   (
-    await idsrvApi.get<IdsrvApiDataResponse<IdentityClientModel>>(
+    await idsrvApi.get<ApiDataResponse<IdentityClientModel>>(
       `${idsrvApiRoutes.clients}/${id}`,
     )
   ).data;
 
 const addClient = async (payload: AddIdentityClientRequest) =>
   (
-    await idsrvApi.post<IdsrvApiDataResponse<IdentityClientModel>>(
+    await idsrvApi.post<ApiDataResponse<IdentityClientModel>>(
       idsrvApiRoutes.clients,
       payload,
     )
@@ -51,7 +50,7 @@ const updateClient = async ({
   payload: UpdateIdentityClientRequest;
 }) =>
   (
-    await idsrvApi.put<IdsrvApiDataResponse<IdentityClientModel>>(
+    await idsrvApi.put<ApiDataResponse<IdentityClientModel>>(
       `${idsrvApiRoutes.clients}/${id}`,
       payload,
     )
@@ -59,7 +58,7 @@ const updateClient = async ({
 
 const deleteClient = async (id: number) =>
   (
-    await idsrvApi.delete<IdsrvApiResponse>(
+    await idsrvApi.delete<ApiResponse>(
       `${idsrvApiRoutes.clients}/${id}`,
     )
   ).data;
@@ -68,7 +67,7 @@ export const useGetClients = (
   pagination?: PaginationRequest,
   options?: Omit<
     UseQueryOptions<
-      IdsrvApiDataResponse<PaginatedResponse<IdentityClientModel>>,
+      ApiDataResponse<PaginatedResponse<IdentityClientModel>>,
       Error
     >,
     "queryKey" | "queryFn"
@@ -83,7 +82,7 @@ export const useGetClients = (
 export const useGetClientById = (
   id: number,
   options?: Omit<
-    UseQueryOptions<IdsrvApiDataResponse<IdentityClientModel>, Error>,
+    UseQueryOptions<ApiDataResponse<IdentityClientModel>, Error>,
     "queryKey" | "queryFn"
   >,
 ) =>

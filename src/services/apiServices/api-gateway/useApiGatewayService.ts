@@ -13,12 +13,7 @@ import {
   RouteConfigure,
 } from "./interfaces/route";
 import { ClusterRequest, Cluster } from "./interfaces/cluster";
-import { PaginatedResponse } from "./interfaces/common/paginatedResponse";
-import {
-  GatewayApiDataResponse,
-  GatewayApiResponse,
-} from "./interfaces/GatewayApiResponse";
-import { PaginationRequest } from "../common/PaginationModel";
+import { PaginatedResponse, ApiDataResponse, ApiResponse, PaginationRequest } from "@/common/types/api";
 
 export default function useApiGatewayService() {
   const queryClient = useQueryClient();
@@ -39,21 +34,21 @@ export default function useApiGatewayService() {
 
   const getAllRoutes = async () =>
     (
-      await gatewayApi.get<GatewayApiDataResponse<PaginatedResponse<Route>>>(
+      await gatewayApi.get<ApiDataResponse<PaginatedResponse<Route>>>(
         "/v1/routes",
       )
     ).data;
 
   const getRouteById = async (id: number) =>
     (
-      await gatewayApi.get<GatewayApiDataResponse<Route>>(
+      await gatewayApi.get<ApiDataResponse<Route>>(
         `/v1/routes/${id}`,
       )
     ).data;
 
   const getRouteConfigureById = async (id: number) =>
     (
-      await gatewayApi.get<GatewayApiDataResponse<RouteConfigure>>(
+      await gatewayApi.get<ApiDataResponse<RouteConfigure>>(
         `/v1/routes/${id}/configure`,
       )
     ).data;
@@ -65,7 +60,7 @@ export default function useApiGatewayService() {
     payload: RouteConfigureRequest;
   }) =>
     (
-      await gatewayApi.post<GatewayApiDataResponse<Route>>(
+      await gatewayApi.post<ApiDataResponse<Route>>(
         `/v1/routes/${id}/configure`,
         payload,
       )
@@ -73,7 +68,7 @@ export default function useApiGatewayService() {
 
   const addRoute = async (payload: RouteRequest) =>
     (
-      await gatewayApi.post<GatewayApiDataResponse<Route>>(
+      await gatewayApi.post<ApiDataResponse<Route>>(
         "/v1/routes",
         payload,
       )
@@ -87,14 +82,14 @@ export default function useApiGatewayService() {
     payload: RouteRequest;
   }) =>
     (
-      await gatewayApi.put<GatewayApiDataResponse<Route>>(
+      await gatewayApi.put<ApiDataResponse<Route>>(
         `/v1/routes/${routeId}`,
         payload,
       )
     ).data;
 
   const deleteRoute = async (id: number) =>
-    (await gatewayApi.delete<GatewayApiResponse>(`/v1/routes/${id}`))
+    (await gatewayApi.delete<ApiResponse>(`/v1/routes/${id}`))
       .data;
 
   // --------------------
@@ -103,7 +98,7 @@ export default function useApiGatewayService() {
   const useGetRoutes = (
     pagination?: PaginationRequest,
     options?: Omit<
-      UseQueryOptions<GatewayApiDataResponse<PaginatedResponse<Route>>, Error>,
+      UseQueryOptions<ApiDataResponse<PaginatedResponse<Route>>, Error>,
       "queryKey" | "queryFn"
     >,
   ) =>
@@ -116,7 +111,7 @@ export default function useApiGatewayService() {
   const useGetRouteById = (
     id: number,
     options?: Omit<
-      UseQueryOptions<GatewayApiDataResponse<Route>, Error>,
+      UseQueryOptions<ApiDataResponse<Route>, Error>,
       "queryKey" | "queryFn"
     >,
   ) =>
@@ -129,7 +124,7 @@ export default function useApiGatewayService() {
   const useGetRouteConfigureById = (
     id: number,
     options?: Omit<
-      UseQueryOptions<GatewayApiDataResponse<RouteConfigure>, Error>,
+      UseQueryOptions<ApiDataResponse<RouteConfigure>, Error>,
       "queryKey" | "queryFn"
     >,
   ) =>
@@ -184,7 +179,7 @@ export default function useApiGatewayService() {
     pagination: PaginationRequest = new PaginationRequest(),
   ) =>
     (
-      await gatewayApi.get<GatewayApiDataResponse<PaginatedResponse<Cluster>>>(
+      await gatewayApi.get<ApiDataResponse<PaginatedResponse<Cluster>>>(
         "/v1/clusters",
         { axios_config: { params: pagination } },
       )
@@ -192,14 +187,14 @@ export default function useApiGatewayService() {
 
   const getClusterById = async (id: number) =>
     (
-      await gatewayApi.get<GatewayApiDataResponse<Cluster>>(
+      await gatewayApi.get<ApiDataResponse<Cluster>>(
         `/v1/clusters/${id}`,
       )
     ).data;
 
   const addCluster = async (payload: ClusterRequest) =>
     (
-      await gatewayApi.post<GatewayApiDataResponse<Cluster>>(
+      await gatewayApi.post<ApiDataResponse<Cluster>>(
         "/v1/clusters",
         payload,
       )
@@ -213,7 +208,7 @@ export default function useApiGatewayService() {
     payload: ClusterRequest;
   }) =>
     (
-      await gatewayApi.put<GatewayApiDataResponse<Cluster>>(
+      await gatewayApi.put<ApiDataResponse<Cluster>>(
         `/v1/clusters/${clusterId}`,
         payload,
       )
@@ -221,7 +216,7 @@ export default function useApiGatewayService() {
 
   const deleteCluster = async (id: number) =>
     (
-      await gatewayApi.delete<GatewayApiResponse>(
+      await gatewayApi.delete<ApiResponse>(
         `/v1/clusters/${id}`,
       )
     ).data;
@@ -233,7 +228,7 @@ export default function useApiGatewayService() {
     pagination: PaginationRequest = new PaginationRequest(),
     options?: Omit<
       UseQueryOptions<
-        GatewayApiDataResponse<PaginatedResponse<Cluster>>,
+        ApiDataResponse<PaginatedResponse<Cluster>>,
         Error
       >,
       "queryKey" | "queryFn"
@@ -248,7 +243,7 @@ export default function useApiGatewayService() {
   const useGetClusterById = (
     id: number,
     options?: Omit<
-      UseQueryOptions<GatewayApiDataResponse<Cluster>, Error>,
+      UseQueryOptions<ApiDataResponse<Cluster>, Error>,
       "queryKey" | "queryFn"
     >,
   ) =>

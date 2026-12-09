@@ -17,16 +17,16 @@ export interface ProductVersion {
   enable: boolean;
 }
 
-export interface PaginatedResponse<T> {
+export type { ApiDataResponse } from "@/common/types/api";
+
+/**
+ * Paged list returned by the orchestrator API. Unlike the other services it reports
+ * `total` (products) — api-user endpoints send `totalCount` instead.
+ */
+export interface OrchestratorPaginatedResponse<T> {
   items: T[];
   total: number;
   totalCount?: number;
-}
-
-export interface ApiDataResponse<T> {
-  data: T;
-  message: string;
-  status: boolean;
 }
 
 export interface ProductApiEndpoint {

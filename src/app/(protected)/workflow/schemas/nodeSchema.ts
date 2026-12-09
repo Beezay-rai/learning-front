@@ -108,7 +108,7 @@ const baseSchema = yup.object({
     .default(""),
 });
 
-export const nodeSchemas: Record<StateType, yup.ObjectSchema<any>> = {
+export const nodeSchemas: Record<StateType, yup.AnyObjectSchema> = {
   Task: baseSchema.concat(
     yup.object({
       resource: yup.string().required("Resource is required"),
@@ -230,7 +230,7 @@ export const nodeDefaults: Record<StateType, Partial<NodeFormData>> = {
 /* ──────────────────────────────────────────────────────────────
    Helper to get schema for a node type
 ────────────────────────────────────────────────────────────── */
-export function getNodeSchema(type: StateType): yup.ObjectSchema<any> {
+export function getNodeSchema(type: StateType): yup.AnyObjectSchema {
   return nodeSchemas[type];
 }
 
