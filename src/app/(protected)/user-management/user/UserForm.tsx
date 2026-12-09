@@ -21,7 +21,7 @@ import {
 } from "@/services/apiServices/idsrv/interface/UserModel";
 import { idsrvApiSchema } from "@/services/apiServices/idsrv/schema/idsrvApiSchema";
 import FormSelect from "@/components/molecules/FormSelect";
-import FormUtility from "@/utils/formUtility";
+import FormUtility from "@/lib/utils/formUtility";
 import { UserType } from "@/services/apiServices/idsrv/enums/UserType";
 import FormRoleSelect from "@/components/molecules/FormRoleSelect";
 import FormShell from "@/components/molecules/FormShell";

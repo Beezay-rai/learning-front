@@ -21,7 +21,7 @@ import useOrchestratorApiService, {
   ProductApiEndpoint,
 } from "@/services/apiServices/orchestrator/useOrchestratorApiService";
 import FormSelect from "@/components/molecules/FormSelect";
-import { constantsToSelectOptions } from "@/common/helpers/formHelper";
+import { constantsToSelectOptions } from "@/lib/utils/formHelper";
 import { APP_RUNTIME_EXECUTOR } from "@/common/constants/APP_RUNTIME_EXECUTOR";
 import useApiGatewayService from "@/services/apiServices/api-gateway/useApiGatewayService";
 import useCoreApiService from "@/services/apiServices/core/useCoreApiService";

@@ -1,4 +1,4 @@
-import { KeyValuePair } from "../types/keyValuePair";
+import { KeyValuePair } from "@/common/types/keyValuePair";
 
 export const addKeyValuePair = (
   list: KeyValuePair<string, string>[],

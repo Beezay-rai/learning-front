@@ -76,7 +76,7 @@ function WorkflowActionCell({
           onClick={() => {
             setAnchorEl(null);
             router.push(
-              `${routes["(protected)"].workflow.index}/${row.original.id}/builder`,
+              `${routes["(protected)"].workflow.index}${row.original.id}/builder`,
             );
           }}
         >
@@ -89,7 +89,8 @@ function WorkflowActionCell({
         {/* Edit */}
         <MenuItem
           component={Link}
-          href={`${routes["(protected)"].workflow.edit.index}${row.original.id}`}
+          // Placeholder: the /workflow/edit/[id] page is not built yet (route not generated).
+          href={`${routes["(protected)"].workflow.index}edit/${row.original.id}`}
           onClick={() => setAnchorEl(null)}
         >
           <ListItemIcon>

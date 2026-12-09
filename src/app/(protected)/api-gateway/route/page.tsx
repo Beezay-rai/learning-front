@@ -40,7 +40,7 @@ import ApiConfigureModal, {
 import SettingsIcon from "@mui/icons-material/Settings";
 import useApiGatewayService from "@/services/apiServices/api-gateway/useApiGatewayService";
 import { toast } from "react-toastify";
-import { mapMatchingKeys } from "@/utils/autoMap";
+import { mapMatchingKeys } from "@/lib/utils/autoMap";
 
 function RoutePage() {
   const [page, setPage] = useState<number>(0);

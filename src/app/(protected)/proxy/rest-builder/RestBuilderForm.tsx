@@ -42,7 +42,7 @@ import {
   addKeyValuePair,
   deleteKeyValuePair,
   updateKeyValuePair,
-} from "@/common/helpers/keyValueHelper";
+} from "@/lib/utils/keyValueHelper";
 import {
   AuthApiKey,
   AuthBasic,
@@ -68,7 +68,7 @@ import {
   GenericKeyValuePair,
   TypeGenericKeyValuePair,
 } from "@/services/apiServices/common/GenericKeyValuePair";
-import { methodColorMap } from "@/palette/HttpMethodColor";
+import { methodColorMap } from "@/common/constants/HttpMethodColor";
 import { Settings2 } from "lucide-react";
 
 interface ResponseData {
