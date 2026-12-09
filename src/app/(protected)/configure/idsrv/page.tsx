@@ -3,12 +3,11 @@
 import { useMemo, useState } from "react";
 import { Box, Button, Chip, Paper, Stack, Tab, Tabs, Typography } from "@mui/material";
 import { ColumnDef } from "@tanstack/react-table";
-import { toast } from "react-toastify";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import { useRouter } from "next/navigation";
 import DataTable from "@/components/ui/table/DataTable";
-import useConfirm from "@/hooks/useConfirm";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import useIdsrvService from "@/services/apiServices/idsrv/useIdsrvService";
 import { ApiScopeModel, IdentityClientModel } from "@/services/apiServices/idsrv/interface/IdentityConfigModel";
 import { PaginationRequest } from "@/services/apiServices/common/PaginationModel";
@@ -23,7 +22,6 @@ function getTotalCount<T>(data: T[] | { items?: T[]; totalCount?: number } | und
 
 function IdentityClientSection() {
   const router = useRouter();
-  const confirm = useConfirm();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const { useGetClients, useDeleteClient } = useIdsrvService();
@@ -34,7 +32,11 @@ function IdentityClientSection() {
     return request;
   }, [page, rowsPerPage]);
   const { data, isLoading, isFetching, refetch } = useGetClients(pagination, { enabled: true });
-  const deleteMutation = useDeleteClient();
+  const { mutateAsync: deleteClient } = useDeleteClient();
+  const removeClient = useDeleteWithConfirm(deleteClient, {
+    entityName: "Identity client",
+    onDeleted: refetch,
+  });
 
   const columns: ColumnDef<IdentityClientModel>[] = [
     { header: "Client ID", accessorKey: "clientId" },
@@ -48,7 +50,7 @@ function IdentityClientSection() {
       cell: ({ row }) => row.original.clientId !== "nextjs-app" && (
         <Stack direction="row" spacing={1}>
           <Button variant="outlined" size="small" startIcon={<EditIcon />} onClick={() => router.push(`/configure/idsrv/clients/edit/${row.original.id}`)}>Edit</Button>
-          <Button variant="outlined" color="error" size="small" startIcon={<DeleteIcon />} onClick={() => confirm({ onConfirm: async () => deleteMutation.mutateAsync(row.original.id, { onSuccess: () => { toast.success("Identity client deleted successfully."); refetch(); }, onError: () => toast.error("Failed to delete identity client.") }) })}>Delete</Button>
+          <Button variant="outlined" color="error" size="small" startIcon={<DeleteIcon />} onClick={() => removeClient(row.original.id)}>Delete</Button>
         </Stack>
       ),
     },
@@ -67,7 +69,6 @@ function IdentityClientSection() {
 
 function ApiScopeSection() {
   const router = useRouter();
-  const confirm = useConfirm();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const { useGetApiScopes, useDeleteApiScope } = useIdsrvService();
@@ -78,7 +79,11 @@ function ApiScopeSection() {
     return request;
   }, [page, rowsPerPage]);
   const { data, isLoading, isFetching, refetch } = useGetApiScopes(pagination, { enabled: true });
-  const deleteMutation = useDeleteApiScope();
+  const { mutateAsync: deleteScope } = useDeleteApiScope();
+  const removeScope = useDeleteWithConfirm(deleteScope, {
+    entityName: "API scope",
+    onDeleted: refetch,
+  });
   const columns: ColumnDef<ApiScopeModel>[] = [
     { header: "Name", accessorKey: "name" },
     { header: "Display Name", accessorKey: "displayName" },
@@ -89,7 +94,7 @@ function ApiScopeSection() {
       header: "Action",
       cell: ({ row }) => row.original.id > 2 && <Stack direction="row" spacing={1}>
         <Button variant="outlined" size="small" startIcon={<EditIcon />} onClick={() => router.push(`/configure/idsrv/scopes/edit/${row.original.id}`)}>Edit</Button>
-        <Button variant="outlined" color="error" size="small" startIcon={<DeleteIcon />} onClick={() => confirm({ onConfirm: async () => deleteMutation.mutateAsync(row.original.id, { onSuccess: () => { toast.success("API scope deleted successfully."); refetch(); }, onError: () => toast.error("Failed to delete API scope.") }) })}>Delete</Button>
+        <Button variant="outlined" color="error" size="small" startIcon={<DeleteIcon />} onClick={() => removeScope(row.original.id)}>Delete</Button>
       </Stack>,
     },
   ];

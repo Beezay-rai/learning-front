@@ -30,8 +30,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import DataTable from "@/components/ui/table/DataTable";
 import { RestApiBuilderModel } from "@/services/apiServices/core/interface/restApiBuilderModel";
-import useConfirm from "@/hooks/useConfirm";
-import { toast } from "react-toastify";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import useCoreApiService from "@/services/apiServices/core/useCoreApiService";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import SettingsIcon from "@mui/icons-material/Settings";
@@ -39,7 +38,6 @@ import ApiConfigPage from "../../api-gateway/route/config/[id]/page";
 import ApiConfigureModal from "../../components/ApiConfigureModal";
 
 function RestApiBuilderList() {
-  const confirm = useConfirm();
   const [page, setPage] = useState<number>(0);
   const [rowsPerPage, setRowsPerPage] = useState<number>(10);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -62,21 +60,10 @@ function RestApiBuilderList() {
   };
   const { mutateAsync } = useDeleteRestApiBuilder();
 
-  const handleDelete = (id: number) => {
-    confirm({
-      onConfirm: async () => {
-        await mutateAsync(id, {
-          onSuccess: () => {
-            toast.error("API Deleted Sucessfully !");
-            refetchApiList();
-          },
-          onError: () => {
-            toast.error("Error Occured  !");
-          },
-        });
-      },
-    });
-  };
+  const handleDelete = useDeleteWithConfirm(mutateAsync, {
+    entityName: "REST API",
+    onDeleted: refetchApiList,
+  });
 
   const handleConfigure = (id: number) => {};
 

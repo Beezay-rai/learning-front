@@ -1,57 +1,35 @@
 "use client";
 
-import { CircularProgress, Paper, Typography } from "@mui/material";
-import { toast } from "react-toastify";
-import { useParams, useRouter } from "next/navigation";
 import { routes } from "@/app/routes.generated";
-import { ApiUserRequest } from "@/services/apiServices/core/interface/apiUserModel";
 import ApiProductForm, { ApiProductRequest } from "../../ApiProductForm";
 import useOrchestratorApiService from "@/services/apiServices/orchestrator/useOrchestratorApiService";
-import NotFound from "@/app/(protected)/not-found";
+import EntityLoader from "@/components/ui/EntityLoader";
+import { useRouteId } from "@/hooks/useRouteId";
+import { useSubmitAndRedirect } from "@/hooks/useSubmitAndRedirect";
 
-export default function UpdateProduct() {
-  const router = useRouter();
-
-  const params = useParams();
-  const idParam = params?.id;
-
-  const id = idParam ? Number(idParam) : 0;
+export default function EditApiProductPage() {
+  const id = useRouteId();
   const { useUpdateApiProduct, useGetApiProductById } =
     useOrchestratorApiService();
-
+  const { data: apiProduct, isLoading } = useGetApiProductById(id);
   const { mutateAsync, isPending } = useUpdateApiProduct();
 
-  const { data: apiProduct, isLoading: apiProductLoading } =
-    useGetApiProductById(id);
+  const submit = useSubmitAndRedirect(mutateAsync, {
+    successMessage: "API product updated successfully!",
+    errorMessage: "Failed to update API product",
+    redirectTo: routes["(protected)"]["product-management"]["api-product"].index,
+  });
 
-  const submit = async (data: ApiProductRequest) => {
-    await mutateAsync(
-      {
-        id: id,
-        payload: data,
-      },
-      {
-        onSuccess: () => {
-          toast.success("Api Product Updated Successfully!");
-          router.push(
-            routes["(protected)"]["product-management"]["api-product"].index,
-          );
-        },
-      },
-    );
-  };
-
-  if (apiProductLoading) return <CircularProgress></CircularProgress>;
-
-  if (apiProduct === undefined && !apiProductLoading) {
-    return <NotFound />;
-  }
   return (
-      <ApiProductForm
-        onSubmit={submit}
-        loading={isPending}
-        isAdd={false}
-        defaultValue={apiProduct?.data as unknown as ApiProductRequest}
-      />
+    <EntityLoader isLoading={isLoading} data={apiProduct?.data}>
+      {(product) => (
+        <ApiProductForm
+          onSubmit={(payload: ApiProductRequest) => submit({ id, payload })}
+          loading={isPending}
+          isAdd={false}
+          defaultValue={product as unknown as ApiProductRequest}
+        />
+      )}
+    </EntityLoader>
   );
 }
