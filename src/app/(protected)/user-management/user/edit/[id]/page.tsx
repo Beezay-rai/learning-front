@@ -1,70 +1,37 @@
 "use client";
 
-import { CircularProgress, Paper, Typography } from "@mui/material";
-import { toast } from "react-toastify";
-import { useParams, useRouter } from "next/navigation";
 import { routes } from "@/app/routes.generated";
 import UserForm from "../../UserForm";
-import {
-  UpdateUserRequest,
-  UserModel,
-} from "@/services/apiServices/idsrv/interface/UserModel";
-import NotFound from "@/app/not-found";
+import { UpdateUserRequest } from "@/services/apiServices/idsrv/interface/UserModel";
 import useIdsrvService from "@/services/apiServices/idsrv/useIdsrvService";
+import EntityLoader from "@/components/ui/EntityLoader";
+import { useRouteId } from "@/hooks/useRouteId";
+import { useSubmitAndRedirect } from "@/hooks/useSubmitAndRedirect";
 
-export default function AddAppUser() {
-  const router = useRouter();
-
+export default function EditUserPage() {
+  const id = useRouteId();
+  const listUrl = routes["(protected)"]["user-management"].user.index;
   const { useGetUserById, useUpdateUser } = useIdsrvService();
-  const params = useParams();
-  const idParam = params?.id;
+  const { data: user, isLoading } = useGetUserById(id, { enabled: id > 0 });
+  const { mutateAsync, isPending } = useUpdateUser();
 
-  const id = idParam ? Number(idParam) : 0;
-
-  const { data: user, isLoading: isUserLoading } = useGetUserById(id, {
-    enabled: id > 0,
+  const submit = useSubmitAndRedirect(mutateAsync, {
+    successMessage: "User updated successfully!",
+    errorMessage: "Failed to update user",
+    redirectTo: listUrl,
   });
 
-  console.log(user);
-  const { mutateAsync, isPending: isSubmitting } = useUpdateUser();
-
-  const onSubmit = async (data: UpdateUserRequest) => {
-    try {
-      await mutateAsync(
-        {
-          id: id,
-          payload: data,
-        },
-        {
-          onSuccess: () => {
-            toast.success("User Updated successfully!");
-            router.push(routes["(protected)"]["user-management"].user.index);
-          },
-        },
-      );
-    } catch (err) {
-      console.error("Failed to add User:", err);
-      toast.error("Failed to Update User");
-    }
-  };
-
-  if (user === undefined && !isUserLoading) {
-    return <NotFound />;
-  }
-
-  if (isUserLoading) {
-    <CircularProgress size={24} />;
-  }
-
-  return isUserLoading ? (
-        <CircularProgress size={24} />
-      ) : (
+  return (
+    <EntityLoader isLoading={isLoading} data={user?.data}>
+      {(defaultValue) => (
         <UserForm
-          onSubmit={onSubmit}
-          defaultValue={user?.data}
-          loading={isSubmitting}
+          onSubmit={(payload: UpdateUserRequest) => submit({ id, payload })}
+          defaultValue={defaultValue}
+          loading={isPending}
           isAdd={false}
-          cancelUrl={routes["(protected)"]["user-management"]["user"].index}
+          cancelUrl={listUrl}
         />
-      );
+      )}
+    </EntityLoader>
+  );
 }

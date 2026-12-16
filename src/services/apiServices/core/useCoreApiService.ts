@@ -12,16 +12,10 @@ import {
 
 import { ApiUserModel, ApiUserRequest } from "./interface/apiUserModel";
 
-import { CoreApiDataResponse, CoreApiResponse } from "./common/coreApiResponse";
+import { ApiDataResponse, ApiResponse, PaginationRequest, PaginatedResponse } from "@/common/types/api";
 
-import {
-  PaginationRequest,
-  PaginatedResponse,
-} from "../common/PaginationModel";
 import { coreApi, idsrvApi } from "@/lib/apis";
-import { ApiConfig } from "@/lib/apiClient";
 import { useGetUserInfo } from "@/hooks/useGetUserInfo";
-import { useAuth } from "@/lib/auth/useAuth";
 
 export default function useCoreApiService() {
   const queryClient = useQueryClient();
@@ -30,19 +24,14 @@ export default function useCoreApiService() {
     restApiBuilders: ["core", "restApiBuilders"] as const,
     restApiBuilderById: (id: number) => ["core", "restApiBuilder", id] as const,
   };
-  const { oidc_user } = useAuth();
 
-  const apiConfig: ApiConfig = {
-    auth_type: "Bearer",
-    auth_token: oidc_user?.access_token,
-  };
 
   const getRestApiBuilders = async (
     pagination: PaginationRequest = new PaginationRequest(),
   ) =>
     (
       await coreApi.get<
-        CoreApiDataResponse<PaginatedResponse<RestApiBuilderModel>>
+        ApiDataResponse<PaginatedResponse<RestApiBuilderModel>>
       >(
         coreAPIRoutes.builder.restApi,
 
@@ -52,14 +41,14 @@ export default function useCoreApiService() {
 
   const getRestApiBuilderById = async (id: number) =>
     (
-      await coreApi.get<CoreApiDataResponse<RestApiBuilderModel>>(
+      await coreApi.get<ApiDataResponse<RestApiBuilderModel>>(
         `${coreAPIRoutes.builder.restApi}/${id}`,
       )
     ).data;
 
   const addRestApiBuilder = async (payload: RestApiBuilderRequest) =>
     (
-      await coreApi.post<CoreApiDataResponse<RestApiBuilderModel>>(
+      await coreApi.post<ApiDataResponse<RestApiBuilderModel>>(
         coreAPIRoutes.builder.restApi,
         payload,
       )
@@ -73,7 +62,7 @@ export default function useCoreApiService() {
     payload: RestApiBuilderRequest;
   }) =>
     (
-      await coreApi.put<CoreApiDataResponse<RestApiBuilderModel>>(
+      await coreApi.put<ApiDataResponse<RestApiBuilderModel>>(
         `${coreAPIRoutes.builder.restApi}/${id}`,
         payload,
       )
@@ -81,7 +70,7 @@ export default function useCoreApiService() {
 
   const deleteRestApiBuilder = async (id: number) =>
     (
-      await coreApi.delete<CoreApiResponse>(
+      await coreApi.delete<ApiResponse>(
         `${coreAPIRoutes.builder.restApi}/${id}`,
       )
     ).data;
@@ -90,7 +79,7 @@ export default function useCoreApiService() {
     pagination?: PaginationRequest,
     options?: Omit<
       UseQueryOptions<
-        CoreApiDataResponse<PaginatedResponse<RestApiBuilderModel>>,
+        ApiDataResponse<PaginatedResponse<RestApiBuilderModel>>,
         Error
       >,
       "queryKey" | "queryFn"
@@ -105,7 +94,7 @@ export default function useCoreApiService() {
   const useGetRestApiBuilderById = (
     id: number,
     options?: Omit<
-      UseQueryOptions<CoreApiDataResponse<RestApiBuilderModel>, Error>,
+      UseQueryOptions<ApiDataResponse<RestApiBuilderModel>, Error>,
       "queryKey" | "queryFn"
     >,
   ) =>

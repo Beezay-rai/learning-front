@@ -25,6 +25,25 @@ export interface NetworkLogEntry {
 
 type Listener = () => void;
 
+const SENSITIVE_HEADERS = new Set([
+  "authorization",
+  "proxy-authorization",
+  "cookie",
+  "set-cookie",
+  "x-api-key",
+]);
+
+/** Replaces credential-bearing header values so tokens never sit in the log. */
+function redactHeaders(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).map(([key, value]) =>
+      SENSITIVE_HEADERS.has(key.toLowerCase())
+        ? [key, "[redacted]"]
+        : [key, value],
+    ),
+  );
+}
+
 let _entries: NetworkLogEntry[] = [];
 let _idCounter = 0;
 const _listeners: Set<Listener> = new Set();
@@ -51,7 +70,12 @@ export const networkLogStore = {
   /** Add a new pending entry. Returns entry id */
   addEntry(entry: Omit<NetworkLogEntry, "id">): string {
     const id = `nlog-${++_idCounter}-${Date.now()}`;
-    const full: NetworkLogEntry = { ...entry, id };
+    const full: NetworkLogEntry = {
+      ...entry,
+      id,
+      requestHeaders: redactHeaders(entry.requestHeaders),
+      responseHeaders: redactHeaders(entry.responseHeaders),
+    };
     _entries = [full, ..._entries].slice(0, _maxEntries);
     notify();
     return id;
@@ -59,7 +83,12 @@ export const networkLogStore = {
 
   /** Update an existing entry (e.g. when response arrives) */
   updateEntry(id: string, update: Partial<NetworkLogEntry>) {
-    _entries = _entries.map((e) => (e.id === id ? { ...e, ...update } : e));
+    const safe: Partial<NetworkLogEntry> = { ...update };
+    if (update.requestHeaders)
+      safe.requestHeaders = redactHeaders(update.requestHeaders);
+    if (update.responseHeaders)
+      safe.responseHeaders = redactHeaders(update.responseHeaders);
+    _entries = _entries.map((e) => (e.id === id ? { ...e, ...safe } : e));
     notify();
   },
 

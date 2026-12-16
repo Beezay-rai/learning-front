@@ -24,6 +24,7 @@ import Link from "next/link";
 
 import DataTable from "@/components/ui/table/DataTable";
 import useConfirm from "@/hooks/useConfirm";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import { routes } from "@/app/routes.generated";
 import { toast } from "react-toastify";
 import useOrchestratorApiService, {
@@ -44,6 +45,10 @@ function ProductInfoPage() {
   const { data, isLoading, refetch } = useGetProductInfoList(productId);
   const { mutateAsync: deleteInfo } = useDeleteProductInfo();
   const { mutateAsync: revokeKey } = useRevokeProductInfoKey();
+  const removeInfo = useDeleteWithConfirm(deleteInfo, {
+    entityName: "Product info",
+    onDeleted: refetch,
+  });
 
   const baseInfoPath =
     routes["(protected)"]["product-management"]["api-product"].index +
@@ -73,19 +78,7 @@ function ProductInfoPage() {
 
     const handleDelete = () => {
       setAnchorEl(null);
-      confirm({
-        onConfirm: async () => {
-          await deleteInfo(
-            { productId, infoId: row.original.id },
-            {
-              onSuccess: () => {
-                toast.success("Product info deleted successfully");
-                refetch();
-              },
-            },
-          );
-        },
-      });
+      removeInfo({ productId, infoId: row.original.id });
     };
 
     return (

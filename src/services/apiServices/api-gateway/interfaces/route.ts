@@ -1,6 +1,6 @@
-import { BaseEntity } from "./common/baseEntity";
+import { AuditedEntity } from "@/common/types/api";
 
-export interface Route extends BaseEntity {
+export interface Route extends AuditedEntity {
   name: string;
   clusterId: string;
   methods: string[];

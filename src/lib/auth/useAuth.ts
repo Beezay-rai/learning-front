@@ -1,14 +1,15 @@
-import { userManager } from "@/services/authService";
-import { RootState } from "@/store/reduxStore";
-import { useSelector } from "react-redux";
+"use client";
+import { useContext } from "react";
+import { AuthContext } from "./AuthContext";
+import { signinRedirect, signoutRedirect } from "./authService";
 
 export function useAuth() {
-  const auth = useSelector((state: RootState) => state.userDetail);
+  const auth = useContext(AuthContext);
   return {
     ...auth,
-    login: () => userManager.signinRedirect(),
-    logout: () => userManager.signoutRedirect(),
-    accessToken: auth.oidc_user?.access_token,
-    profile: auth.oidc_user?.profile,
+    login: signinRedirect,
+    logout: signoutRedirect,
+    accessToken: auth.user?.access_token,
+    profile: auth.user?.profile,
   };
 }

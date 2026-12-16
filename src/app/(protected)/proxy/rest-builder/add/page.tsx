@@ -40,7 +40,7 @@ import {
   addKeyValuePair,
   deleteKeyValuePair,
   updateKeyValuePair,
-} from "@/common/helpers/keyValueHelper";
+} from "@/lib/utils/keyValueHelper";
 import {
   AuthApiKey,
   AuthBasic,

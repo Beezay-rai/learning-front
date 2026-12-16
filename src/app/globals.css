@@ -5,3 +5,23 @@ body{
     /* background-color: #ececec; */
 }
 
+/* Workflow canvas: node connectors get a comfortable invisible hit area
+   (much larger than the visible dot) so they are easy to grab. */
+.react-flow__handle::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 999px;
+}
+
+.react-flow__handle {
+    cursor: crosshair;
+    min-width: 16px;
+    min-height: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+
+.react-flow__handle:hover {
+    box-shadow: 0 0 0 5px rgba(99, 102, 241, 0.28);
+}
+

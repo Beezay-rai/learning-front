@@ -24,15 +24,13 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import DataTable from "@/components/ui/table/DataTable";
 import { RestApiBuilderModel } from "@/services/apiServices/core/interface/restApiBuilderModel";
-import useConfirm from "@/hooks/useConfirm";
-import { toast } from "react-toastify";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import { RoleModel } from "@/services/apiServices/idsrv/interface/RoleModel";
 import { useState } from "react";
 import { CORE_ADMIN } from "@/common/constants/CORE_ADMIN_CRED";
 import useIdsrvService from "@/services/apiServices/idsrv/useIdsrvService";
 
 function RoleList() {
-  const confirm = useConfirm();
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -60,21 +58,10 @@ function RoleList() {
 
   const { mutateAsync } = useDeleteRole();
 
-  const handleDelete = (id: number) => {
-    confirm({
-      onConfirm: async () => {
-        await mutateAsync(id, {
-          onSuccess: () => {
-            toast.error("Role Deleted Sucessfully !");
-            refetchRoles();
-          },
-          onError: () => {
-            toast.error("Error Occured  !");
-          },
-        });
-      },
-    });
-  };
+  const handleDelete = useDeleteWithConfirm(mutateAsync, {
+    entityName: "Role",
+    onDeleted: refetchRoles,
+  });
 
   const roleColumns: ColumnDef<RoleModel>[] = [
     {

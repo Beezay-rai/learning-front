@@ -22,16 +22,14 @@ import Link from "next/link";
 import { ColumnDef, Row } from "@tanstack/react-table";
 
 import DataTable from "@/components/ui/table/DataTable";
-import useConfirm from "@/hooks/useConfirm";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import { routes } from "@/app/routes.generated";
 
-import { toast } from "react-toastify";
 import useOrchestratorApiService, {
   Product,
 } from "@/services/apiServices/orchestrator/useOrchestratorApiService";
 
 function ApiProductPage() {
-  const confirm = useConfirm();
 
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -48,18 +46,10 @@ function ApiProductPage() {
 
   const { mutateAsync: deleteProduct } = useDeleteApiProduct();
 
-  const handleDelete = (id: number) => {
-    confirm({
-      onConfirm: async () => {
-        await deleteProduct(id, {
-          onSuccess: () => {
-            toast.success("Product deleted successfully");
-            refetch();
-          },
-        });
-      },
-    });
-  };
+  const handleDelete = useDeleteWithConfirm(deleteProduct, {
+    entityName: "Product",
+    onDeleted: refetch,
+  });
 
   function ProductActionCell({ row }: { row: Row<Product> }) {
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);

@@ -2,7 +2,7 @@
 import ConfirmDialog, {
   ConfirmDialogProps,
 } from "@/components/ui/dialog/ConfirmDialog";
-import ConfirmContext from "@/context/ConfirmContext";
+import ConfirmContext from "@/providers/ConfirmContext";
 import React, { useCallback, useState } from "react";
 
 const DefaultConfirmProps: ConfirmDialogProps = {

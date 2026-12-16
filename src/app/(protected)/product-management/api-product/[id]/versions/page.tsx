@@ -22,9 +22,8 @@ import { useState } from "react";
 import { ColumnDef, Row } from "@tanstack/react-table";
 
 import DataTable from "@/components/ui/table/DataTable";
-import useConfirm from "@/hooks/useConfirm";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 
-import { toast } from "react-toastify";
 import useOrchestratorApiService, {
   ProductVersion,
 } from "@/services/apiServices/orchestrator/useOrchestratorApiService";
@@ -36,7 +35,6 @@ import { LayersIcon } from "lucide-react";
 function ApiProductVersionPage() {
   const params = useParams();
   const productId = Number(params?.id);
-  const confirm = useConfirm();
 
   const [modal, setModal] = useState<{
     open: boolean;
@@ -49,6 +47,10 @@ function ApiProductVersionPage() {
   const { data, isLoading, refetch } = useGetApiProductVersions(productId);
 
   const { mutateAsync: deleteVersion } = useDeleteApiProductVersion();
+  const removeVersion = useDeleteWithConfirm(deleteVersion, {
+    entityName: "Version",
+    onDeleted: refetch,
+  });
 
   function VersionActionCell({ row }: { row: Row<ProductVersion> }) {
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -126,21 +128,9 @@ function ApiProductVersionPage() {
           <MenuItem
             onClick={() => {
               setAnchorEl(null);
-              confirm({
-                onConfirm: async () => {
-                  await deleteVersion(
-                    {
-                      id: row.original.id,
-                      productId: row.original.productId,
-                    },
-                    {
-                      onSuccess: () => {
-                        toast.success("Version deleted");
-                        refetch();
-                      },
-                    },
-                  );
-                },
+              removeVersion({
+                id: row.original.id,
+                productId: row.original.productId,
               });
             }}
           >
