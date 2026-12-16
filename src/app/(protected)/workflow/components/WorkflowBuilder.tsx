@@ -30,21 +30,20 @@ import {
   IconButton,
   Stack,
   Chip,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Divider,
-  ToggleButton,
-  ToggleButtonGroup,
 } from "@mui/material";
 import {
   Save,
   ArrowLeft,
   Trash2,
   Code2,
+  Play,
+  History,
 } from "lucide-react";
-import { useParams } from "next/navigation";
+import RunPanel from "./RunPanel";
+import DocumentPreviewDialog from "@/components/flow/DocumentPreviewDialog";
+import { runStatusStyle, statusByState, useWorkflowRunner } from "../lib/useWorkflowRunner";
+import useWorkflowExecutionService from "@/services/apiServices/workflow/useWorkflowExecutionService";
+import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import Link from "next/link";
 
@@ -66,7 +65,11 @@ import type {
   StateType,
 } from "../schemas/nodeSchema";
 import { nodeDefaults } from "../schemas/nodeSchema";
-import { buildWorkflowDocument, workflowDocumentToXml } from "../schemas/workflowDocument";
+import {
+  buildStateNames,
+  buildWorkflowDocument,
+  workflowDocumentToXml,
+} from "../schemas/workflowDocument";
 import {
   PARALLEL_CARD_WIDTH,
   PARALLEL_CARD_HEIGHT,
@@ -91,13 +94,21 @@ function WorkflowBuilder() {
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition } = useReactFlow();
 
-  const { useGetWorkflowById, useSaveCanvasSnapshot } = useWorkflowService();
+  const router = useRouter();
+  const { useGetWorkflowById, useSaveCanvasSnapshot, useCreateWorkflow } = useWorkflowService();
+  const { mutateAsync: createWorkflow } = useCreateWorkflow();
   const { data: workflow, isLoading } = useGetWorkflowById(workflowId);
   const { mutateAsync: saveCanvas, isPending: isSaving } = useSaveCanvasSnapshot();
 
   // Merged document preview
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewFormat, setPreviewFormat] = useState<"json" | "xml">("json");
+
+  // Execution (run panel + live node colouring)
+  const [runOpen, setRunOpen] = useState(false);
+  const runner = useWorkflowRunner();
+  const { useCreateExecution } = useWorkflowExecutionService();
+  const { mutateAsync: saveExecution } = useCreateExecution();
+  const isRunning = runner.status === "RUNNING";
 
   // React Flow state
   const [nodes, setNodes, onNodesChange] = useNodesState(
@@ -697,17 +708,24 @@ function WorkflowBuilder() {
   // Save canvas
   const handleSave = useCallback(async () => {
     try {
-      await saveCanvas({
-        id: workflowId,
-        nodes,
-        edges,
-      });
+      // /workflow/builder has no id yet: create the workflow on first save
+      const id =
+        workflowId ||
+        (
+          await createWorkflow({
+            name: "Untitled workflow",
+            description: "",
+            status: "draft",
+          })
+        ).id;
+      await saveCanvas({ id, nodes, edges });
       toast.success("Workflow saved successfully");
+      if (!workflowId) router.replace(`/workflow/${id}/builder`);
     } catch (error) {
       toast.error("Failed to save workflow");
       console.error(error);
     }
-  }, [workflowId, nodes, edges, saveCanvas]);
+  }, [workflowId, nodes, edges, saveCanvas, createWorkflow, router]);
 
   const getEditingNodeData = useMemo(() => {
     if (!editingNodeId) return undefined;
@@ -807,6 +825,46 @@ function WorkflowBuilder() {
     [nodes, edges, workflow?.name, workflow?.description]
   );
 
+  const stateNames = useMemo(() => buildStateNames(nodes), [nodes]);
+  const runStatuses = useMemo(() => statusByState(runner.events), [runner.events]);
+
+  // Nodes as rendered: the run status ring is added here, never saved
+  const displayNodes = useMemo(() => {
+    if (runner.events.length === 0) return nodes;
+    return nodes.map((node) => {
+      const style = runStatusStyle(runStatuses[stateNames.get(node.id) ?? ""]);
+      return style ? { ...node, style: { ...node.style, ...style } } : node;
+    });
+  }, [nodes, runStatuses, stateNames, runner.events.length]);
+
+  const handleRun = useCallback(
+    async (input: unknown) => {
+      const document = mergedDocument;
+      const snapshot = { nodes, edges };
+      const names = Object.fromEntries(stateNames);
+      const outcome = await runner.run(document, input);
+      try {
+        await saveExecution({
+          workflowId,
+          workflowName: workflow?.name ?? "Workflow",
+          status: outcome.status,
+          input,
+          output: outcome.output,
+          error: outcome.error,
+          events: outcome.events,
+          startedAt: outcome.startedAt,
+          stoppedAt: outcome.stoppedAt,
+          document,
+          canvasSnapshot: snapshot,
+          stateNames: names,
+        });
+      } catch {
+        toast.warn("The run finished but could not be saved to history");
+      }
+    },
+    [mergedDocument, nodes, edges, stateNames, runner, saveExecution, workflowId, workflow?.name]
+  );
+
   if (isLoading) {
     return (
       <Box
@@ -863,6 +921,21 @@ function WorkflowBuilder() {
           >
             Preview
           </Button>
+          {workflowId && (
+            <Link href={`/workflow/${workflowId}/executions`}>
+              <Button variant="outlined" startIcon={<History size={18} />}>
+                Executions
+              </Button>
+            </Link>
+          )}
+          <Button
+            variant={runOpen ? "contained" : "outlined"}
+            color="success"
+            startIcon={<Play size={18} />}
+            onClick={() => setRunOpen((open) => !open)}
+          >
+            Execute
+          </Button>
           {selectedNodes.length > 0 && (
             <Button
               variant="outlined"
@@ -900,7 +973,8 @@ function WorkflowBuilder() {
             onDrop={onDrop}
           >
             <ReactFlow
-              nodes={nodes}
+              nodes={displayNodes}
+              nodesDraggable={!isRunning}
               edges={edges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
@@ -931,6 +1005,17 @@ function WorkflowBuilder() {
             </ReactFlow>
           </div>
         </Box>
+
+        {runOpen && (
+          <RunPanel
+            runner={runner}
+            onStart={handleRun}
+            onClose={() => {
+              setRunOpen(false);
+              if (!isRunning) runner.reset();
+            }}
+          />
+        )}
       </Box>
 
       {/* Node form modal */}
@@ -956,70 +1041,18 @@ function WorkflowBuilder() {
       />
 
       {/* Merged workflow document preview */}
-      <Dialog
+      <DocumentPreviewDialog
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
-        maxWidth="md"
-        fullWidth
-      >
-        <DialogTitle
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 2,
-          }}
-        >
-          <Box>
-            <Typography variant="h6" fontWeight={600}>
-              Workflow Document
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              Merged schema of every container on the canvas
-            </Typography>
-          </Box>
-          <ToggleButtonGroup
-            size="small"
-            exclusive
-            value={previewFormat}
-            onChange={(_, value: "json" | "xml" | null) => {
-              if (value) setPreviewFormat(value);
-            }}
-          >
-            <ToggleButton value="json">JSON</ToggleButton>
-            <ToggleButton value="xml">XML</ToggleButton>
-          </ToggleButtonGroup>
-        </DialogTitle>
-
-        <Divider />
-
-        <DialogContent>
-          <Box
-            component="pre"
-            sx={{
-              m: 0,
-              p: 2,
-              borderRadius: 1.5,
-              bgcolor: "#0f172a",
-              color: "#e2e8f0",
-              fontFamily:
-                "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-              fontSize: 12,
-              lineHeight: 1.6,
-              overflow: "auto",
-              maxHeight: "60vh",
-            }}
-          >
-            {previewFormat === "json"
-              ? JSON.stringify(mergedDocument, null, 2)
-              : workflowDocumentToXml(mergedDocument)}
-          </Box>
-        </DialogContent>
-
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setPreviewOpen(false)}>Close</Button>
-        </DialogActions>
-      </Dialog>
+        title="Workflow Document"
+        subtitle="Merged schema of every container on the canvas"
+        fileName={workflow?.name ?? "workflow"}
+        render={(format) =>
+          format === "json"
+            ? JSON.stringify(mergedDocument, null, 2)
+            : workflowDocumentToXml(mergedDocument)
+        }
+      />
     </Box>
   );
 }

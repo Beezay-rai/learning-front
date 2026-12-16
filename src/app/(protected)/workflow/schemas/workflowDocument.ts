@@ -14,6 +14,12 @@ import {
 
 export type WorkflowStateType = StateType | "Start" | "End";
 
+export interface WorkflowResourceRef {
+  kind: "rest";
+  id: number;
+  name: string;
+}
+
 export interface WorkflowStateJson {
   type: WorkflowStateType;
   description?: string;
@@ -21,6 +27,89 @@ export interface WorkflowStateJson {
   next?: string | string[];
   choices?: Array<{ condition: string; next: string }>;
   branches?: string[];
+  /* Task */
+  resource?: WorkflowResourceRef;
+  parameters?: Record<string, string>;
+  timeoutSeconds?: number;
+  retry?: { maxAttempts: number; backoffMs: number };
+  catch?: Array<{ errorEquals: string[]; next: string }>;
+  /* data flow (Task / Pass / Map) */
+  inputPath?: string;
+  resultPath?: string;
+  outputPath?: string;
+  /* Pass */
+  result?: unknown;
+  /* Map */
+  itemsPath?: string;
+  itemVariable?: string;
+  iterator?: { startAt: string };
+}
+
+/** Pull the Task / Map / Pass fields out of the flat config into the state. */
+function promoteFields(
+  type: WorkflowStateType,
+  config: Record<string, unknown>,
+  entry: WorkflowStateJson,
+  names: Map<string, string>,
+): string[] {
+  const take = (key: string) => {
+    const value = config[key];
+    delete config[key];
+    return value;
+  };
+  const reserved: string[] = [];
+
+  if (type === "Task") {
+    const id = Number(take("resourceId") ?? 0);
+    const kind = (take("resourceKind") as "rest") ?? "rest";
+    const name = String(take("resource") ?? "");
+    if (id) entry.resource = { kind, id, name };
+    else if (name) config.legacyResource = name;
+
+    const params = take("parameters") as Array<{ key: string; value: string }> | undefined;
+    if (params?.length) {
+      entry.parameters = Object.fromEntries(params.map((p) => [p.key.trim(), p.value]));
+    }
+    for (const key of ["inputPath", "resultPath", "outputPath"] as const) {
+      const value = take(key);
+      if (typeof value === "string" && value) entry[key] = value;
+    }
+    const timeout = Number(take("timeout") ?? 0);
+    if (timeout) entry.timeoutSeconds = timeout;
+    const retries = Number(take("retryCount") ?? 0);
+    const backoff = Number(take("retryBackoffMs") ?? 1000);
+    if (retries) entry.retry = { maxAttempts: retries, backoffMs: backoff };
+    const catchNext = names.get(String(take("catchNext") ?? ""));
+    if (catchNext) {
+      entry.catch = [{ errorEquals: ["States.ALL"], next: catchNext }];
+      reserved.push(catchNext);
+    }
+  }
+
+  if (type === "Map") {
+    const itemsPath = take("inputPath");
+    if (typeof itemsPath === "string") entry.itemsPath = itemsPath;
+    const itemVariable = take("itemVariable");
+    if (typeof itemVariable === "string") entry.itemVariable = itemVariable;
+    const resultPath = take("resultPath");
+    if (typeof resultPath === "string" && resultPath) entry.resultPath = resultPath;
+    const start = names.get(String(take("iteratorStart") ?? ""));
+    if (start) {
+      entry.iterator = { startAt: start };
+      reserved.push(start);
+    }
+  }
+
+  if (type === "Pass") {
+    const result = take("result");
+    if (typeof result === "string" ? result.trim() : result && Object.keys(result).length) {
+      entry.result = result;
+    }
+    const resultPath = take("resultPath");
+    if (typeof resultPath === "string" && resultPath) entry.resultPath = resultPath;
+  }
+
+  return reserved;
 }
 
 export interface WorkflowDocument {
@@ -34,12 +123,8 @@ export interface WorkflowDocument {
  * Merge all canvas nodes + edges into one document:
  * every container becomes a named state with its config and next targets.
  */
-export function buildWorkflowDocument(
-  nodes: Node[],
-  edges: Edge[],
-  meta: { name: string; description?: string },
-): WorkflowDocument {
-  /* unique state names derived from container names */
+/** Unique state name per canvas node id, derived from the node labels. */
+export function buildStateNames(nodes: Node[]): Map<string, string> {
   const names = new Map<string, string>();
   const used = new Set<string>();
 
@@ -54,6 +139,15 @@ export function buildWorkflowDocument(
     used.add(name);
     names.set(node.id, name);
   }
+  return names;
+}
+
+export function buildWorkflowDocument(
+  nodes: Node[],
+  edges: Edge[],
+  meta: { name: string; description?: string },
+): WorkflowDocument {
+  const names = buildStateNames(nodes);
 
   /* outgoing targets per node */
   const outgoing = new Map<string, string[]>();
@@ -82,9 +176,13 @@ export function buildWorkflowDocument(
 
     const entry: WorkflowStateJson = { type };
     if (data.description) entry.description = String(data.description);
+    // Catch / iterator targets are reached through those fields, not `next`
+    const reserved = promoteFields(type, config, entry, names);
     if (Object.keys(config).length > 0) entry.config = config;
 
-    const targets = outgoing.get(node.id) ?? [];
+    const targets = (outgoing.get(node.id) ?? []).filter(
+      (target) => !reserved.includes(target),
+    );
 
     if (type === "Choice") {
       // one branch per condition, each pointing at its own target node

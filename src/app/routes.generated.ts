@@ -183,10 +183,26 @@ export const routes = {
     "util": {
       "index": "/util"
     },
+    "api-designer": {
+      "index": "/api-designer",
+      "[id]": {
+        "designer": {
+          "index": "/api-designer/[id]/designer"
+        }
+      }
+    },
     "workflow": {
       "index": "/workflow/",
       "builder": {
         "index": "/workflow/builder"
+      },
+      "[id]": {
+        "builder": {
+          "index": "/workflow/[id]/builder"
+        },
+        "executions": {
+          "index": "/workflow/[id]/executions"
+        }
       }
     }
   }

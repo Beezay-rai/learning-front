@@ -16,11 +16,34 @@ export interface BaseNodeFormData {
 /* ──────────────────────────────────────────────────────────────
    Type-specific extensions
 ────────────────────────────────────────────────────────────── */
+/** Saved API a Task (or Call mediator) invokes. Only RestBuilder for now. */
+export type TaskResourceKind = "rest";
+
+export interface KeyValueRow {
+  key: string;
+  value: string;
+}
+
 export interface TaskNodeFormData extends BaseNodeFormData {
   type: "Task";
+  resourceKind: TaskResourceKind;
+  /** RestBuilder id; 0 means not picked yet (legacy free-text resources) */
+  resourceId: number;
+  /** Display name of the picked resource (legacy: free-text identifier) */
   resource: string;
+  /** Request overrides: query keys, `header.X`, `$body`, `$url`, `$method` */
+  parameters?: KeyValueRow[];
+  /** Part of the state input sent to the resource (default `$`) */
+  inputPath?: string;
+  /** Where the response is written in the state input (default `$`, replace) */
+  resultPath?: string;
+  /** Part of the result passed to the next state (default `$`) */
+  outputPath?: string;
   timeout?: number;
   retryCount?: number;
+  retryBackoffMs?: number;
+  /** Node to go to when every retry fails (Catch States.ALL) */
+  catchNext?: string;
 }
 
 export interface ConditionBranch {
@@ -48,6 +71,9 @@ export interface MapNodeFormData extends BaseNodeFormData {
   type: "Map";
   inputPath: string;
   itemVariable: string;
+  /** Node the per-item path starts at */
+  iteratorStart: string;
+  resultPath?: string;
 }
 
 export interface WaitNodeFormData extends BaseNodeFormData {
@@ -60,7 +86,9 @@ export interface WaitNodeFormData extends BaseNodeFormData {
 
 export interface PassNodeFormData extends BaseNodeFormData {
   type: "Pass";
-  result?: Record<string, unknown>;
+  /** JSON template; `{{ $.path }}` placeholders are filled from the input */
+  result?: string | Record<string, unknown>;
+  resultPath?: string;
 }
 
 export interface SucceedNodeFormData extends BaseNodeFormData {
@@ -99,6 +127,12 @@ export type NodeFormData =
 /* ──────────────────────────────────────────────────────────────
    Yup validation schemas per type
 ────────────────────────────────────────────────────────────── */
+const optionalPath = () =>
+  yup.string().matches(/^\$/, {
+    message: "Must start with $",
+    excludeEmptyString: true,
+  });
+
 const baseSchema = yup.object({
   type: yup.string().required("Node type is required"),
   label: yup.string().required("Label is required").min(1).max(100),
@@ -111,9 +145,29 @@ const baseSchema = yup.object({
 export const nodeSchemas: Record<StateType, yup.AnyObjectSchema> = {
   Task: baseSchema.concat(
     yup.object({
-      resource: yup.string().required("Resource is required"),
+      resourceKind: yup.string().oneOf(["rest"]).default("rest"),
+      resourceId: yup
+        .number()
+        .typeError("Pick a RestBuilder API")
+        .min(1, "Pick a RestBuilder API")
+        .required("Pick a RestBuilder API"),
+      resource: yup.string().default(""),
+      parameters: yup
+        .array()
+        .of(
+          yup.object({
+            key: yup.string().default(""),
+            value: yup.string().default(""),
+          }),
+        )
+        .default([]),
+      inputPath: optionalPath(),
+      resultPath: optionalPath(),
+      outputPath: optionalPath(),
       timeout: yup.number().positive().integer().default(30),
       retryCount: yup.number().min(0).max(5).default(0),
+      retryBackoffMs: yup.number().min(0).max(60000).default(1000),
+      catchNext: yup.string().default(""),
     }),
   ),
   Choice: baseSchema.concat(
@@ -138,7 +192,12 @@ export const nodeSchemas: Record<StateType, yup.AnyObjectSchema> = {
   ),
   Map: baseSchema.concat(
     yup.object({
-      inputPath: yup.string().required("Input path is required"),
+      inputPath: yup
+        .string()
+        .required("Input path is required")
+        .matches(/^\$/, "Must start with $"),
+      resultPath: optionalPath(),
+      iteratorStart: yup.string().required("Pick the state each item runs from"),
       itemVariable: yup.string().required("Item variable name is required").matches(/^[a-zA-Z_][a-zA-Z0-9_]*$/),
     }),
   ),
@@ -152,7 +211,8 @@ export const nodeSchemas: Record<StateType, yup.AnyObjectSchema> = {
   ),
   Pass: baseSchema.concat(
     yup.object({
-      result: yup.mixed().default({}),
+      result: yup.mixed().default(""),
+      resultPath: optionalPath(),
     }),
   ),
   Succeed: baseSchema,
@@ -173,10 +233,18 @@ export const nodeDefaults: Record<StateType, Partial<NodeFormData>> = {
   Task: {
     type: "Task",
     label: "Task",
-    description: "Invoke a resource or service",
+    description: "Invoke a RestBuilder API",
+    resourceKind: "rest",
+    resourceId: 0,
     resource: "",
+    parameters: [],
+    inputPath: "$",
+    resultPath: "$.taskResult",
+    outputPath: "$",
     timeout: 30,
     retryCount: 0,
+    retryBackoffMs: 1000,
+    catchNext: "",
   },
   Choice: {
     type: "Choice",
@@ -197,6 +265,8 @@ export const nodeDefaults: Record<StateType, Partial<NodeFormData>> = {
     description: "Iterate over each item in an array",
     inputPath: "$.items",
     itemVariable: "item",
+    iteratorStart: "",
+    resultPath: "$",
   },
   Wait: {
     type: "Wait",
@@ -209,7 +279,8 @@ export const nodeDefaults: Record<StateType, Partial<NodeFormData>> = {
     type: "Pass",
     label: "Pass",
     description: "Pass input through to output",
-    result: {},
+    result: "",
+    resultPath: "$",
   },
   Succeed: {
     type: "Succeed",
@@ -245,12 +316,24 @@ export interface NodeJsonContainer {
 }
 
 const CONFIG_KEYS: Record<string, string[]> = {
-  Task: ["resource", "timeout", "retryCount"],
+  Task: [
+    "resourceKind",
+    "resourceId",
+    "resource",
+    "parameters",
+    "inputPath",
+    "resultPath",
+    "outputPath",
+    "timeout",
+    "retryCount",
+    "retryBackoffMs",
+    "catchNext",
+  ],
   Choice: ["conditions", "condition"],
   Parallel: ["branches", "targetNodeIds"],
-  Map: ["inputPath", "itemVariable"],
+  Map: ["inputPath", "itemVariable", "iteratorStart", "resultPath"],
   Wait: ["waitType", "duration", "timestamp", "eventName"],
-  Pass: [],
+  Pass: ["result", "resultPath"],
   Succeed: [],
   Fail: ["error", "cause"],
   Start: [],
@@ -278,6 +361,10 @@ export function buildNodeJson(data: Partial<NodeFormData>): NodeJsonContainer {
             (row as ConditionBranch).condition),
       );
     }
+    if (key === "parameters" && Array.isArray(value)) {
+      value = (value as KeyValueRow[]).filter((row) => row?.key?.trim());
+    }
+    if (key === "resourceId" && !value) continue;
     if (value === undefined || value === null || value === "") continue;
     if (Array.isArray(value) && value.length === 0) continue;
     config[key] = value;

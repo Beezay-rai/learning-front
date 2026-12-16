@@ -20,8 +20,10 @@ import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import SearchIcon from "@mui/icons-material/Search";
-import { useState } from "react";
-import Link from "next/link";
+import HistoryIcon from "@mui/icons-material/History";
+import { useMemo, useState } from "react";
+import { toast } from "react-toastify";
+import WorkflowMetaDialog from "./components/WorkflowMetaDialog";
 import { ColumnDef, Row } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
 
@@ -30,6 +32,7 @@ import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import { routes } from "@/app/routes.generated";
 import useWorkflowService, {
   Workflow,
+  WorkflowRequest,
   WorkflowStatus,
 } from "@/services/apiServices/workflow/useWorkflowService";
 
@@ -56,9 +59,11 @@ function StatusChip({ status }: { status: WorkflowStatus }) {
 function WorkflowActionCell({
   row,
   onDelete,
+  onEdit,
 }: {
   row: Row<Workflow>;
   onDelete: (id: string) => void;
+  onEdit: (workflow: Workflow) => void;
 }) {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
@@ -86,17 +91,30 @@ function WorkflowActionCell({
           <ListItemText>Open Builder</ListItemText>
         </MenuItem>
 
-        {/* Edit */}
+        {/* Executions */}
         <MenuItem
-          component={Link}
-          // Placeholder: the /workflow/edit/[id] page is not built yet (route not generated).
-          href={`${routes["(protected)"].workflow.index}edit/${row.original.id}`}
-          onClick={() => setAnchorEl(null)}
+          onClick={() => {
+            setAnchorEl(null);
+            router.push(`/workflow/${row.original.id}/executions`);
+          }}
+        >
+          <ListItemIcon>
+            <HistoryIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>Executions</ListItemText>
+        </MenuItem>
+
+        {/* Edit details */}
+        <MenuItem
+          onClick={() => {
+            setAnchorEl(null);
+            onEdit(row.original);
+          }}
         >
           <ListItemIcon>
             <EditIcon fontSize="small" />
           </ListItemIcon>
-          <ListItemText>Edit</ListItemText>
+          <ListItemText>Edit details</ListItemText>
         </MenuItem>
 
         {/* Delete */}
@@ -123,7 +141,42 @@ export default function WorkflowListPage() {
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
 
-  const { useGetWorkflows, useDeleteWorkflow } = useWorkflowService();
+  const { useGetWorkflows, useDeleteWorkflow, useCreateWorkflow, useUpdateWorkflow } =
+    useWorkflowService();
+  const router = useRouter();
+  const { mutateAsync: createWorkflow, isPending: isCreating } = useCreateWorkflow();
+  const { mutateAsync: updateWorkflow, isPending: isUpdating } = useUpdateWorkflow();
+  const [dialog, setDialog] = useState<
+    { mode: "add" } | { mode: "edit"; workflow: Workflow } | null
+  >(null);
+  const dialogInitial = useMemo<Partial<WorkflowRequest> | undefined>(
+    () =>
+      dialog?.mode === "edit"
+        ? {
+            name: dialog.workflow.name,
+            description: dialog.workflow.description,
+            status: dialog.workflow.status,
+            comment: dialog.workflow.comment ?? "",
+          }
+        : undefined,
+    [dialog],
+  );
+
+  const handleDialogSubmit = async (values: WorkflowRequest) => {
+    try {
+      if (dialog?.mode === "edit") {
+        await updateWorkflow({ id: dialog.workflow.id, payload: values });
+        toast.success("Workflow updated");
+        setDialog(null);
+      } else {
+        const created = await createWorkflow(values);
+        setDialog(null);
+        router.push(`/workflow/${created.id}/builder`);
+      }
+    } catch {
+      toast.error("Could not save the workflow");
+    }
+  };
 
   const {
     data: workflowData,
@@ -200,7 +253,11 @@ export default function WorkflowListPage() {
     {
       header: "Actions",
       cell: ({ row }) => (
-        <WorkflowActionCell row={row} onDelete={handleDelete} />
+        <WorkflowActionCell
+          row={row}
+          onDelete={handleDelete}
+          onEdit={(workflow) => setDialog({ mode: "edit", workflow })}
+        />
       ),
     },
   ];
@@ -223,11 +280,13 @@ export default function WorkflowListPage() {
           </Typography>
         </Box>
 
-        <Link href={routes["(protected)"].workflow.builder.index}>
-          <Button variant="contained" startIcon={<AccountTreeIcon />}>
-            Create Workflow
-          </Button>
-        </Link>
+        <Button
+          variant="contained"
+          startIcon={<AccountTreeIcon />}
+          onClick={() => setDialog({ mode: "add" })}
+        >
+          Create Workflow
+        </Button>
       </Box>
 
       {/* Search bar */}
@@ -270,6 +329,15 @@ export default function WorkflowListPage() {
           setRowsPerPage(+e.target.value);
           setPage(1);
         }}
+      />
+
+      <WorkflowMetaDialog
+        open={!!dialog}
+        mode={dialog?.mode ?? "add"}
+        initial={dialogInitial}
+        saving={isCreating || isUpdating}
+        onClose={() => setDialog(null)}
+        onSubmit={handleDialogSubmit}
       />
     </Paper>
   );

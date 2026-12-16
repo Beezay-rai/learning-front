@@ -10,6 +10,10 @@ export interface RestApiBuilderModel extends AuditedEntity {
   url: string;
   method: HttpMethod;
   description?: string;
+  /** Returned by the API's GET by id; absent in list responses. */
+  params?: GenericKeyValuePair[];
+  headers?: TypeGenericKeyValuePair[];
+  body?: string;
 }
 
 export interface RestApiBuilderRequest {

@@ -162,7 +162,7 @@ const getWorkflows = async (params?: {
   return { items, total };
 };
 
-const getWorkflowById = async (id: string): Promise<Workflow> => {
+export const getWorkflowById = async (id: string): Promise<Workflow> => {
   await delay();
   const wf = loadAll().find((w) => w.id === id);
   if (!wf) throw new Error(`Workflow ${id} not found`);

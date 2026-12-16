@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useMemo, useEffect } from "react";
-import { getAccessToken } from "@/lib/auth/authService";
+import { invokeViaProxy, type ProxyBody } from "@/lib/invoke/proxyInvoke";
 import {
   Box,
   Paper,
@@ -245,35 +245,20 @@ export default function RestBuilderForm({
       }, {});
 
     try {
-      const token = await getAccessToken();
-      const res = await fetch("/api/proxy", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          url: finalUrl,
-          method: method,
-          headers: {
-            ...requestHeaders,
-            ...proxyHeaders,
-          },
-          body: requestBody,
-        }),
+      const res = await invokeViaProxy({
+        url: finalUrl,
+        method,
+        headers: { ...requestHeaders, ...proxyHeaders },
+        body: requestBody as ProxyBody,
       });
-
-      const text = await res.text();
-      const end = performance.now();
-      const sizeKb = new Blob([text]).size / 1024;
 
       setResponse({
         status: res.status,
         statusText: res.statusText,
-        timeMs: Math.round(end - start),
-        sizeKb: Number(sizeKb.toFixed(2)),
-        body: text,
-        headers: Object.fromEntries(res.headers.entries()),
+        timeMs: res.durationMs,
+        sizeKb: Number((res.sizeBytes / 1024).toFixed(2)),
+        body: res.body,
+        headers: res.headers,
       });
     } catch (err: unknown) {
       const end = performance.now();

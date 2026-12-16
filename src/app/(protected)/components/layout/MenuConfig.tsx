@@ -66,6 +66,7 @@ export const menuItems: NavEntry[] = [
     children: [
       { label: "Rest Builder", href: "/proxy/rest-builder" },
       { label: "Soap Builder", href: "/proxy/soap-builder" },
+      { label: "API Designer", href: "/api-designer" },
     ],
   },
   {

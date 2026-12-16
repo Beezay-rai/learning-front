@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import {
+  Autocomplete,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -26,8 +27,11 @@ import FormTextField from "@/components/molecules/FormTextField";
 import FormSelect from "@/components/molecules/FormSelect";
 import NodeTypeSelector from "./NodeTypeSelector";
 import NodePreview from "./NodePreview";
+import useCoreApiService from "@/services/apiServices/core/useCoreApiService";
+import KeyValueRows from "./KeyValueRows";
 import {
   type ConditionBranch,
+  type KeyValueRow,
   type NodeFormData,
   type StateType,
   buildNodeJson,
@@ -71,6 +75,7 @@ export default function NodeForm({
   });
 
   const { handleSubmit, watch, reset, formState } = formMethods;
+  const fieldErrors = formState.errors as Record<string, { message?: string } | undefined>;
   const selectedType = watch("type") as StateType;
   const label = watch("label") || "";
   const description = watch("description") || "";
@@ -83,6 +88,16 @@ export default function NodeForm({
   const parallelTargets: string[] = Array.isArray(values.targetNodeIds)
     ? (values.targetNodeIds as string[])
     : [];
+  const taskParameters: KeyValueRow[] = Array.isArray(values.parameters)
+    ? (values.parameters as KeyValueRow[])
+    : [];
+
+  const { useGetRestApiBuilders } = useCoreApiService();
+  const { data: restApiPage, isLoading: restApisLoading } = useGetRestApiBuilders(
+    { page: 1, pageSize: 200 },
+    { enabled: open && selectedType === "Task" },
+  );
+  const restApis = restApiPage?.data?.items ?? [];
 
   const setField = formMethods.setValue as unknown as (
     name: string,
@@ -119,41 +134,8 @@ export default function NodeForm({
     onClose();
   };
 
-  const getConfigForPreview = (): Record<string, unknown> => {
-    const config: Record<string, unknown> = {};
-    switch (selectedType) {
-      case "Task":
-        if (values.resource) config.resource = values.resource;
-        if (values.timeout) config.timeout = values.timeout;
-        if (values.retryCount) config.retryCount = values.retryCount;
-        break;
-      case "Choice":
-        if (conditions.length > 0) config.conditions = conditions;
-        break;
-      case "Parallel":
-        if (values.branches) config.branches = values.branches;
-        if (parallelTargets.length > 0) config.targetNodeIds = parallelTargets;
-        break;
-      case "Map":
-        if (values.inputPath) config.inputPath = values.inputPath;
-        if (values.itemVariable)
-          config.itemVariable = values.itemVariable;
-        break;
-      case "Wait":
-        if (values.waitType) config.waitType = values.waitType;
-        if (values.duration) config.duration = values.duration;
-        if (values.timestamp) config.timestamp = values.timestamp;
-        if (values.eventName) config.eventName = values.eventName;
-        break;
-      case "Fail":
-        if (values.error) config.error = values.error;
-        if (values.cause) config.cause = values.cause;
-        break;
-      default:
-        break;
-    }
-    return config;
-  };
+  const getConfigForPreview = (): Record<string, unknown> =>
+    buildNodeJson({ ...allValues, type: selectedType }).config;
 
   return (
     <Dialog
@@ -228,33 +210,124 @@ export default function NodeForm({
                   {/* Type-specific fields */}
                   {selectedType === "Task" && (
                     <>
-                      <FormTextField
-                        fullWidth
-                        name="resource"
-                        label="Resource"
-                        placeholder="arn:aws:lambda:..."
-                        helperText="Lambda ARN, API endpoint, or service identifier"
+                      <Autocomplete
+                        options={restApis}
+                        loading={restApisLoading}
+                        getOptionLabel={(api) => `${api.method} ${api.name}`}
+                        isOptionEqualToValue={(a, b) => a.id === b.id}
+                        value={
+                          restApis.find((api) => api.id === Number(values.resourceId)) ??
+                          null
+                        }
+                        onChange={(_, api) => {
+                          setField("resourceId", api?.id ?? 0, {
+                            shouldValidate: true,
+                            shouldDirty: true,
+                          });
+                          setField("resource", api?.name ?? "", { shouldDirty: true });
+                        }}
+                        renderOption={(props, api) => (
+                          <li {...props} key={api.id}>
+                            <Box>
+                              <Typography variant="body2" fontWeight={600}>
+                                {api.method} · {api.name}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                {api.url}
+                              </Typography>
+                            </Box>
+                          </li>
+                        )}
+                        renderInput={(params) => (
+                          <TextField
+                            {...params}
+                            label="RestBuilder API"
+                            error={!!fieldErrors.resourceId}
+                            helperText={
+                              (fieldErrors.resourceId?.message as string) ??
+                              (values.resource && !Number(values.resourceId)
+                                ? `Legacy resource "${values.resource}" — pick a saved API`
+                                : "The saved API this state calls")
+                            }
+                          />
+                        )}
                       />
+
+                      <KeyValueRows
+                        title="Parameters"
+                        hint='Query keys, "header.Name", or "$body" / "$url" / "$method". Values may use {{ $.path }} from the state input.'
+                        rows={taskParameters}
+                        onChange={(rows) =>
+                          setField("parameters", rows, { shouldDirty: true })
+                        }
+                      />
+
                       <Grid container spacing={2}>
-                        <Grid size={6}>
+                        <Grid size={4}>
+                          <FormTextField fullWidth name="inputPath" label="InputPath" placeholder="$" />
+                        </Grid>
+                        <Grid size={4}>
+                          <FormTextField
+                            fullWidth
+                            name="resultPath"
+                            label="ResultPath"
+                            placeholder="$.taskResult"
+                          />
+                        </Grid>
+                        <Grid size={4}>
+                          <FormTextField fullWidth name="outputPath" label="OutputPath" placeholder="$" />
+                        </Grid>
+                      </Grid>
+
+                      <Grid container spacing={2}>
+                        <Grid size={4}>
                           <FormTextField
                             fullWidth
                             name="timeout"
-                            label="Timeout (seconds)"
+                            label="Timeout (s)"
                             type="number"
                             placeholder="30"
                           />
                         </Grid>
-                        <Grid size={6}>
+                        <Grid size={4}>
                           <FormTextField
                             fullWidth
                             name="retryCount"
-                            label="Retry Count"
+                            label="Retries"
                             type="number"
                             placeholder="0"
                           />
                         </Grid>
+                        <Grid size={4}>
+                          <FormTextField
+                            fullWidth
+                            name="retryBackoffMs"
+                            label="Backoff (ms)"
+                            type="number"
+                            placeholder="1000"
+                          />
+                        </Grid>
                       </Grid>
+
+                      <TextField
+                        select
+                        fullWidth
+                        label="On error (Catch) go to"
+                        value={(values.catchNext as string) ?? ""}
+                        onChange={(e) =>
+                          setField("catchNext", e.target.value, { shouldDirty: true })
+                        }
+                        helperText="When every retry fails, continue at this state instead of failing the run"
+                      >
+                        <MenuItem value="">
+                          <em>Fail the execution</em>
+                        </MenuItem>
+                        {availableNodes.map((node) => (
+                          <MenuItem key={node.id} value={node.id}>
+                            {node.label}
+                          </MenuItem>
+                        ))}
+                      </TextField>
                     </>
                   )}
 
@@ -285,7 +358,8 @@ export default function NodeForm({
                             size="small"
                             fullWidth
                             label={`Condition ${index + 1}`}
-                            placeholder="$.status === 'active'"
+                            placeholder='$.status eq "active"'
+                            helperText="eq ne gt gte lt lte exists contains matches · or 'default'"
                             value={row.condition ?? ""}
                             onChange={(e) =>
                               updateCondition(index, { condition: e.target.value })
@@ -413,6 +487,36 @@ export default function NodeForm({
                         placeholder="item"
                         helperText="Variable name for each iteration item"
                       />
+                      <FormTextField
+                        fullWidth
+                        name="resultPath"
+                        label="Result Path"
+                        placeholder="$"
+                        helperText="Where the array of item results is written (default replaces the input)"
+                      />
+                      <TextField
+                        select
+                        fullWidth
+                        label="Item processor starts at"
+                        value={(values.iteratorStart as string) ?? ""}
+                        onChange={(e) =>
+                          setField("iteratorStart", e.target.value, {
+                            shouldValidate: true,
+                            shouldDirty: true,
+                          })
+                        }
+                        error={!!fieldErrors.iteratorStart}
+                        helperText={
+                          (fieldErrors.iteratorStart?.message as string) ??
+                          "Each item runs from this state until a state with no next; the Map's own arrow continues afterwards"
+                        }
+                      >
+                        {availableNodes.map((node) => (
+                          <MenuItem key={node.id} value={node.id}>
+                            {node.label}
+                          </MenuItem>
+                        ))}
+                      </TextField>
                     </>
                   )}
 
@@ -483,6 +587,35 @@ export default function NodeForm({
                         helperText="Detailed error message or cause"
                         multiline
                         rows={2}
+                      />
+                    </>
+                  )}
+
+                  {selectedType === "Pass" && (
+                    <>
+                      <TextField
+                        fullWidth
+                        multiline
+                        minRows={3}
+                        label="Result (optional)"
+                        placeholder='{ "greeting": "Hello {{ $.name }}" }'
+                        value={
+                          typeof values.result === "string"
+                            ? values.result
+                            : values.result && Object.keys(values.result as object).length
+                              ? JSON.stringify(values.result, null, 2)
+                              : ""
+                        }
+                        onChange={(e) =>
+                          setField("result", e.target.value, { shouldDirty: true })
+                        }
+                        helperText="JSON template; leave empty to pass the input through"
+                      />
+                      <FormTextField
+                        fullWidth
+                        name="resultPath"
+                        label="Result Path"
+                        placeholder="$"
                       />
                     </>
                   )}
