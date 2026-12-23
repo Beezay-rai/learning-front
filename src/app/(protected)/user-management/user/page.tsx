@@ -26,15 +26,13 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import DataTable from "@/components/ui/table/DataTable";
 import { RestApiBuilderModel } from "@/services/apiServices/core/interface/restApiBuilderModel";
-import useConfirm from "@/hooks/useConfirm";
-import { toast } from "react-toastify";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import { ApiUserModel } from "@/services/apiServices/core/interface/apiUserModel";
 import { UserModel } from "@/services/apiServices/idsrv/interface/UserModel";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import useIdsrvService from "@/services/apiServices/idsrv/useIdsrvService";
 function UserList() {
-  const confirm = useConfirm();
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -64,21 +62,10 @@ function UserList() {
 
   const { mutateAsync } = useDeleteUser();
 
-  const handleDelete = (id: number) => {
-    confirm({
-      onConfirm: async () => {
-        await mutateAsync(id, {
-          onSuccess: () => {
-            toast.error("User Deleted Sucessfully !");
-            refetchUsers();
-          },
-          onError: () => {
-            toast.error("Error Occured  !");
-          },
-        });
-      },
-    });
-  };
+  const handleDelete = useDeleteWithConfirm(mutateAsync, {
+    entityName: "User",
+    onDeleted: refetchUsers,
+  });
 
   const userColumns: ColumnDef<UserModel>[] = [
     {

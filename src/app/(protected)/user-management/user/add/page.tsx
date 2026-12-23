@@ -1,37 +1,22 @@
 "use client";
 
-import { Paper, Typography } from "@mui/material";
-import { toast } from "react-toastify";
-import { useRouter } from "next/navigation";
 import { routes } from "@/app/routes.generated";
-import UserForm from "../UserForm";
-import { AddUserRequest } from "@/services/apiServices/idsrv/interface/UserModel";
+import { useSubmitAndRedirect } from "@/hooks/useSubmitAndRedirect";
 import useIdsrvService from "@/services/apiServices/idsrv/useIdsrvService";
+import UserForm from "../UserForm";
 
-export default function AddAppUser() {
-  const router = useRouter();
+export default function AddUser() {
   const { useAddUser } = useIdsrvService();
   const { mutateAsync, isPending } = useAddUser();
+  const listUrl = routes["(protected)"]["user-management"]["user"].index;
 
-  const submit = async (data: AddUserRequest) => {
-    await mutateAsync(data, {
-      onSuccess: () => {
-        toast.success(" User created !");
-        router.push(routes["(protected)"]["user-management"]["user"].index);
-      },
-      onError: (err) => {
-        toast.error("Failed to create User  !");
-        console.log(err);
-      },
-    });
-  };
+  const submit = useSubmitAndRedirect(mutateAsync, {
+    successMessage: "User created successfully!",
+    errorMessage: "Failed to create user",
+    redirectTo: listUrl,
+  });
 
   return (
-      <UserForm
-        onSubmit={submit}
-        loading={isPending}
-        isAdd={true}
-        cancelUrl={routes["(protected)"]["user-management"]["user"].index}
-      />
+    <UserForm onSubmit={submit} loading={isPending} isAdd={true} cancelUrl={listUrl} />
   );
 }

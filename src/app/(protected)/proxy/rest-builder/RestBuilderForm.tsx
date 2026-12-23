@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useMemo, useEffect } from "react";
+import { invokeViaProxy, type ProxyBody } from "@/lib/invoke/proxyInvoke";
 import {
   Box,
   Paper,
@@ -32,16 +33,14 @@ import {
 import SendIcon from "@mui/icons-material/Send";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
-import CodeMirror from "@uiw/react-codemirror";
-import { json } from "@codemirror/lang-json";
-import { xml } from "@codemirror/lang-xml";
-import { oneDark } from "@codemirror/theme-one-dark";
+import CodeEditor from "@/components/ui/CodeEditor";
+import { formatXml } from "@/lib/utils/formatXml";
 import { KeyValuePair } from "@/common/types/keyValuePair";
 import {
   addKeyValuePair,
   deleteKeyValuePair,
   updateKeyValuePair,
-} from "@/common/helpers/keyValueHelper";
+} from "@/lib/utils/keyValueHelper";
 import {
   AuthApiKey,
   AuthBasic,
@@ -67,7 +66,7 @@ import {
   GenericKeyValuePair,
   TypeGenericKeyValuePair,
 } from "@/services/apiServices/common/GenericKeyValuePair";
-import { methodColorMap } from "@/palette/HttpMethodColor";
+import { methodColorMap } from "@/common/constants/HttpMethodColor";
 import { Settings2 } from "lucide-react";
 
 interface ResponseData {
@@ -238,37 +237,26 @@ export default function RestBuilderForm({
     setApiLoading(true);
     setResponse(null);
     const start = performance.now();
-
-    try {
-      const test = headers?.reduce<Record<string, string>>((acc, x) => {
+    const proxyHeaders = headers?.reduce<Record<string, string>>((acc, x) => {
         acc[x.key] = x.value;
         return acc;
       }, {});
 
-      const res = await fetch("/api/proxy", {
-        method: "POST",
-        body: JSON.stringify({
-          url: finalUrl,
-          method: method,
-          headers: {
-            ...requestHeaders,
-            ...test,
-          },
-          body: requestBody,
-        }),
+    try {
+      const res = await invokeViaProxy({
+        url: finalUrl,
+        method,
+        headers: { ...requestHeaders, ...proxyHeaders },
+        body: requestBody as ProxyBody,
       });
-
-      const text = await res.text();
-      const end = performance.now();
-      const sizeKb = new Blob([text]).size / 1024;
 
       setResponse({
         status: res.status,
         statusText: res.statusText,
-        timeMs: Math.round(end - start),
-        sizeKb: Number(sizeKb.toFixed(2)),
-        body: text,
-        headers: Object.fromEntries(res.headers.entries()),
+        timeMs: res.durationMs,
+        sizeKb: Number((res.sizeBytes / 1024).toFixed(2)),
+        body: res.body,
+        headers: res.headers,
       });
     } catch (err: unknown) {
       const end = performance.now();
@@ -288,36 +276,6 @@ export default function RestBuilderForm({
   const formatJson = (raw: string) => {
     try {
       return JSON.stringify(JSON.parse(raw), null, 2);
-    } catch {
-      return raw;
-    }
-  };
-
-  const formatXml = (raw: string) => {
-    try {
-      const document = new DOMParser().parseFromString(raw, "application/xml");
-      if (document.querySelector("parsererror")) return raw;
-
-      let level = 0;
-      return new XMLSerializer()
-        .serializeToString(document)
-        .replace(/(>)(<)(\/*)/g, "$1\n$2$3")
-        .split("\n")
-        .map((line) => {
-          const trimmed = line.trim();
-          if (trimmed.startsWith("</")) level -= 1;
-          const formatted = `${"  ".repeat(Math.max(level, 0))}${trimmed}`;
-          if (
-            trimmed.startsWith("<") &&
-            !trimmed.startsWith("</") &&
-            !trimmed.startsWith("<?") &&
-            !trimmed.endsWith("/>")
-          ) {
-            level += 1;
-          }
-          return formatted;
-        })
-        .join("\n");
     } catch {
       return raw;
     }
@@ -375,11 +333,9 @@ export default function RestBuilderForm({
               const payload = coreApiSchema.RestBuilder.Add.cast(data, {
                 stripUnknown: true,
               });
-              console.log(payload);
               onSubmit(payload as RestApiBuilderRequest);
             },
             (errors) => {
-              console.log("Form validation errors:", errors);
             },
           )}
         >
@@ -853,11 +809,11 @@ export default function RestBuilderForm({
 
                 {bodyMode === "raw" ? (
                   <Stack spacing={1}>
-                    <CodeMirror
+                    <CodeEditor
                       value={body}
                       height="280px"
-                      extensions={rawType === "json" ? [json()] : rawType === "xml" ? [xml()] : []}
-                      theme={oneDark}
+                      language={rawType === "json" ? "json" : rawType === "xml" ? "xml" : undefined}
+                      theme="oneDark"
                       onChange={(val) => setBody(val)}
                     />
                   </Stack>
@@ -1123,11 +1079,11 @@ export default function RestBuilderForm({
                 </Grid>
 
                 <Paper variant="outlined" sx={{ p: 1, bgcolor: "#fff", mt: 1 }}>
-                  <CodeMirror
+                  <CodeEditor
                     value={formatJson(response.body)}
                     height="250px"
-                    extensions={[json()]}
-                    theme={oneDark}
+                    language="json"
+                    theme="oneDark"
                     readOnly
                   />
                 </Paper>

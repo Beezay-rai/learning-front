@@ -33,17 +33,16 @@ import { routes } from "@/app/routes.generated";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import DataTable from "@/components/ui/table/DataTable";
-import useConfirm from "@/hooks/useConfirm";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 import ApiConfigureModal, {
   ApiConfigureFormData,
 } from "../../components/ApiConfigureModal";
 import SettingsIcon from "@mui/icons-material/Settings";
 import useApiGatewayService from "@/services/apiServices/api-gateway/useApiGatewayService";
 import { toast } from "react-toastify";
-import { mapMatchingKeys } from "@/utils/autoMap";
+import { mapMatchingKeys } from "@/lib/utils/autoMap";
 
 function RoutePage() {
-  const confirm = useConfirm();
   const [page, setPage] = useState<number>(0);
   const [rowsPerPage, setRowsPerPage] = useState<number>(10);
 
@@ -116,21 +115,10 @@ function RoutePage() {
     );
   };
 
-  const handleDelete = (id: number) => {
-    confirm({
-      onConfirm: async () => {
-        await deleteRouteMutateAsync(id, {
-          onSuccess: () => {
-            toast.error("API Deleted Sucessfully !");
-            refetchRouteList();
-          },
-          onError: () => {
-            toast.error("Error Occured  !");
-          },
-        });
-      },
-    });
-  };
+  const handleDelete = useDeleteWithConfirm(deleteRouteMutateAsync, {
+    entityName: "Route",
+    onDeleted: refetchRouteList,
+  });
 
   function RouteActionCell({ row }: { row: Row<Route> }) {
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);

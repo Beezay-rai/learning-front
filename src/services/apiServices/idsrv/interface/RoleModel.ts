@@ -1,4 +1,4 @@
-import { PaginationRequest } from "../../common/PaginationModel";
+import { PaginationRequest } from "@/common/types/api";
 
 export interface RoleModel {
   id: string;

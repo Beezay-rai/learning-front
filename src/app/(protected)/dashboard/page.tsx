@@ -1,6 +1,7 @@
 // app/(protected)/dashboard/page.tsx
 "use client";
 
+import { useState } from "react";
 import { Box, Card, CardContent, Typography } from "@mui/material";
 import {
   LineChart,
@@ -18,26 +19,31 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
+const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042"];
+
+function makeSampleData() {
+  return {
+    lineData: Array.from({ length: 5 }, (_, i) => ({
+      name: `Month ${i + 1}`,
+      value: Math.floor(Math.random() * 1000),
+    })),
+    barData: [
+      { name: "Product A", sales: Math.floor(Math.random() * 500) },
+      { name: "Product B", sales: Math.floor(Math.random() * 500) },
+      { name: "Product C", sales: Math.floor(Math.random() * 500) },
+    ],
+    pieData: [
+      { name: "Chrome", value: Math.floor(Math.random() * 400) },
+      { name: "Firefox", value: Math.floor(Math.random() * 300) },
+      { name: "Safari", value: Math.floor(Math.random() * 200) },
+      { name: "Others", value: Math.floor(Math.random() * 100) },
+    ],
+  };
+}
+
 export default function DashboardPage() {
-  const lineData = Array.from({ length: 5 }, (_, i) => ({
-    name: `Month ${i + 1}`,
-    value: Math.floor(Math.random() * 1000),
-  }));
-
-  const barData = [
-    { name: "Product A", sales: Math.floor(Math.random() * 500) },
-    { name: "Product B", sales: Math.floor(Math.random() * 500) },
-    { name: "Product C", sales: Math.floor(Math.random() * 500) },
-  ];
-
-  const pieData = [
-    { name: "Chrome", value: Math.floor(Math.random() * 400) },
-    { name: "Firefox", value: Math.floor(Math.random() * 300) },
-    { name: "Safari", value: Math.floor(Math.random() * 200) },
-    { name: "Others", value: Math.floor(Math.random() * 100) },
-  ];
-
-  const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042"];
+  // Generated once per mount, not on every render (new data = full chart re-render).
+  const [{ lineData, barData, pieData }] = useState(makeSampleData);
 
   return (
     <Box

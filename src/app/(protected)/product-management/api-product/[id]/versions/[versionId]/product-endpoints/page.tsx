@@ -21,8 +21,7 @@ import { useState } from "react";
 import { ColumnDef, Row } from "@tanstack/react-table";
 
 import DataTable from "@/components/ui/table/DataTable";
-import useConfirm from "@/hooks/useConfirm";
-import { toast } from "react-toastify";
+import { useDeleteWithConfirm } from "@/hooks/useDeleteWithConfirm";
 
 import useOrchestratorApiService, {
   ProductApiEndpoint,
@@ -34,9 +33,6 @@ function ProductApiEndpointPage() {
   const productId = Number(params?.id);
   const versionId = Number(params?.versionId);
 
-  console.log("[ProductApiEndpointPage] params:", params, "productId:", productId, "versionId:", versionId);
-
-  const confirm = useConfirm();
 
   const [modal, setModal] = useState<{
     open: boolean;
@@ -63,6 +59,10 @@ function ProductApiEndpointPage() {
     selectedEndpointId ?? 0,
   );
   const { mutateAsync: deleteEndpoint } = useDeleteProductApiEndpoint();
+  const removeEndpoint = useDeleteWithConfirm(deleteEndpoint, {
+    entityName: "Endpoint",
+    onDeleted: refetch,
+  });
 
   function EndpointActionCell({ row }: { row: Row<ProductApiEndpoint> }) {
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -94,17 +94,7 @@ function ProductApiEndpointPage() {
           <MenuItem
             onClick={() => {
               setAnchorEl(null);
-              confirm({
-                onConfirm: async () => {
-                  await deleteEndpoint({
-                    id: row.original.id,
-                    productId,
-                    versionId,
-                  });
-                  toast.success("Endpoint deleted");
-                  refetch();
-                },
-              });
+              removeEndpoint({ id: row.original.id, productId, versionId });
             }}
           >
             <ListItemIcon>

@@ -1,70 +1,48 @@
 "use client";
 
-import { CircularProgress, Paper, Typography } from "@mui/material";
-import { toast } from "react-toastify";
-import { useParams, useRouter } from "next/navigation";
 import { routes } from "@/app/routes.generated";
 import RoleForm from "../../RoleForm";
 import {
   AddRoleRequest,
   UpdateRoleRequest,
 } from "@/services/apiServices/idsrv/interface/RoleModel";
-import NotFound from "@/app/not-found";
 import useIdsrvService from "@/services/apiServices/idsrv/useIdsrvService";
+import EntityLoader from "@/components/ui/EntityLoader";
+import { useRouteId } from "@/hooks/useRouteId";
+import { useSubmitAndRedirect } from "@/hooks/useSubmitAndRedirect";
 
-export default function AddAppRole() {
-  const router = useRouter();
-
-  const params = useParams();
-  const idParam = params?.id;
-
-  const id = idParam ? Number(idParam) : 0;
+export default function EditRolePage() {
+  const id = useRouteId();
   const { useGetRoleById, useUpdateRole } = useIdsrvService();
+  const { data: role, isLoading } = useGetRoleById(id, { enabled: id > 0 });
+  const { mutateAsync, isPending } = useUpdateRole();
 
-  const { data: role, isLoading: isRoleLoading } = useGetRoleById(id, {
-    enabled: id > 0,
+  const submit = useSubmitAndRedirect(mutateAsync, {
+    successMessage: "Role updated successfully!",
+    errorMessage: "Failed to update role",
+    redirectTo: routes["(protected)"]["user-management"].role.index,
   });
 
-  const { mutateAsync, isPending: isSubmitting } = useUpdateRole();
+  const onSubmit = (data: AddRoleRequest | UpdateRoleRequest) =>
+    submit({
+      id,
+      payload: {
+        name: data.name,
+        description: data.description,
+        userTypeId: data.userTypeId,
+      },
+    });
 
-  const onSubmit = async (data: AddRoleRequest | UpdateRoleRequest) => {
-    const payload: UpdateRoleRequest = {
-      name: data.name,
-      description: data.description,
-      userTypeId: data.userTypeId,
-    };
-
-    try {
-      await mutateAsync(
-        {
-          id: id,
-          payload,
-        },
-        {
-          onSuccess: () => {
-            toast.success("Role Updated successfully!");
-            router.push(routes["(protected)"]["user-management"].role.index);
-          },
-        },
-      );
-    } catch (err) {
-      console.error("Failed to add Role:", err);
-      toast.error("Failed to Update Role");
-    }
-  };
-
-  if (role === undefined && !isRoleLoading) {
-    return <NotFound />;
-  }
-
-  return isRoleLoading ? (
-        <CircularProgress size={24} />
-      ) : (
+  return (
+    <EntityLoader isLoading={isLoading} data={role?.data}>
+      {(defaultValue) => (
         <RoleForm
           onSubmit={onSubmit}
-          defaultValue={role?.data}
-          loading={isSubmitting}
+          defaultValue={defaultValue}
+          loading={isPending}
           isAdd={false}
         />
-      );
+      )}
+    </EntityLoader>
+  );
 }

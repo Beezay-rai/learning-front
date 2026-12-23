@@ -10,10 +10,8 @@ import {
   Snackbar,
   CircularProgress,
 } from "@mui/material";
-import CodeMirror from "@uiw/react-codemirror";
-import { json } from "@codemirror/lang-json";
-import { vscodeDark } from "@uiw/codemirror-theme-vscode";
-import SwaggerUI from "swagger-ui-react";
+import CodeEditor from "@/components/ui/CodeEditor";
+import dynamic from "next/dynamic";
 import SaveIcon from "@mui/icons-material/Save";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -22,6 +20,12 @@ import * as yaml from "yaml";
 import { useParams } from "next/navigation";
 import useOrchestratorApiService from "@/services/apiServices/orchestrator/useOrchestratorApiService";
 import { toast } from "react-toastify";
+
+// swagger-ui-react is very large: load it only when the preview renders.
+const SwaggerUI = dynamic(() => import("swagger-ui-react"), {
+  ssr: false,
+  loading: () => <CircularProgress size={24} />,
+});
 
 const DEFAULT_SWAGGER = `openapi: 3.0.0
 info:
@@ -273,11 +277,11 @@ export default function SwaggerEditorPage() {
                 <CircularProgress size={26} />
               </Box>
             ) : (
-              <CodeMirror
+              <CodeEditor
                 value={code}
                 height="100%"
-                theme={vscodeDark}
-                extensions={[json()]} // YAML extension can be added later if needed
+                theme="vscodeDark"
+                language="json" // YAML extension can be added later if needed
                 onChange={(val) => setCode(val)}
                 basicSetup={{
                   lineNumbers: true,

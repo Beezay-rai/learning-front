@@ -1,87 +1,38 @@
 "use client";
 
-import React from "react";
-import {
-  Box,
-  Button,
-  Container,
-  TextField,
-  Paper,
-  Typography,
-  IconButton,
-  Grid,
-  Menu,
-  Select,
-  InputLabel,
-  FormControl,
-  Chip,
-  OutlinedInput,
-  MenuItem,
-  CircularProgress,
-} from "@mui/material";
-import { useForm, Controller } from "react-hook-form";
-import { yupResolver } from "@hookform/resolvers/yup";
-import * as yup from "yup";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "react-toastify";
-import Link from "next/link";
 import { routes } from "@/app/routes.generated";
-import { RouteRequest } from "@/services/apiServices/api-gateway/interfaces/route";
-import { SearchableSelect } from "@/components/molecules/SearchableSelect";
-import NotFound from "@/app/(protected)/not-found";
 import RestBuilderForm from "../../RestBuilderForm";
 import { RestApiBuilderRequest } from "@/services/apiServices/core/interface/restApiBuilderModel";
 import useCoreApiService from "@/services/apiServices/core/useCoreApiService";
+import EntityLoader from "@/components/ui/EntityLoader";
+import { useRouteId } from "@/hooks/useRouteId";
+import { useSubmitAndRedirect } from "@/hooks/useSubmitAndRedirect";
 
-export default function EditRoutePage() {
-  const router = useRouter();
-
-  const params = useParams();
-  const idParam = params?.id;
-
+export default function EditRestApiBuilderPage() {
+  const id = useRouteId();
   const { useGetRestApiBuilderById, useUpdateRestApiBuilder } =
     useCoreApiService();
-  const id = idParam ? Number(idParam) : 0;
+  const { data: restApiBuilder, isLoading } = useGetRestApiBuilderById(id, {
+    enabled: id > 0,
+  });
+  const { mutateAsync, isPending } = useUpdateRestApiBuilder();
 
-  const { data: restApiBuilder, isLoading: restApiBuilderLoading } =
-    useGetRestApiBuilderById(id, {
-      enabled: id > 0,
-    });
+  const submit = useSubmitAndRedirect(mutateAsync, {
+    successMessage: "REST API updated successfully!",
+    errorMessage: "Failed to update REST API",
+    redirectTo: routes["(protected)"].proxy["rest-builder"].index,
+  });
 
-  const { mutateAsync, isPending: isSubmitting } = useUpdateRestApiBuilder();
-
-  const onSubmit = async (data: RestApiBuilderRequest) => {
-    try {
-      await mutateAsync(
-        {
-          id: id,
-          payload: data,
-        },
-        {
-          onSuccess: () => {
-            toast.success("Route Updated successfully!");
-            router.push(routes["(protected)"].proxy["rest-builder"].index);
-          },
-        },
-      );
-    } catch (err) {
-      console.error("Failed to add route:", err);
-      toast.error("Failed to Update route");
-    }
-  };
-
-  if (restApiBuilder === undefined && !restApiBuilderLoading) {
-    return <NotFound />;
-  }
-
-  return restApiBuilderLoading ? (
-        <CircularProgress color="inherit" />
-      ) : (
+  return (
+    <EntityLoader isLoading={isLoading} data={restApiBuilder?.data}>
+      {(defaultValue) => (
         <RestBuilderForm
           isAdd={false}
-          onSubmit={onSubmit}
-          loading={isSubmitting}
-          defaultValue={restApiBuilder?.data}
-        ></RestBuilderForm>
-      );
+          onSubmit={(payload: RestApiBuilderRequest) => submit({ id, payload })}
+          loading={isPending}
+          defaultValue={defaultValue}
+        />
+      )}
+    </EntityLoader>
+  );
 }

@@ -9,19 +9,17 @@ import {
   RestApiBuilderModel,
   RestApiBuilderRequest,
 } from "./interface/restApiBuilderModel";
+import {
+  SoapApiBuilderModel,
+  SoapApiBuilderRequest,
+} from "./interface/soapApiBuilderModel";
 
 import { ApiUserModel, ApiUserRequest } from "./interface/apiUserModel";
 
-import { CoreApiDataResponse, CoreApiResponse } from "./common/coreApiResponse";
+import { ApiDataResponse, ApiResponse, PaginationRequest, PaginatedResponse } from "@/common/types/api";
 
-import {
-  PaginationRequest,
-  PaginatedResponse,
-} from "../common/PaginationModel";
 import { coreApi, idsrvApi } from "@/lib/apis";
-import { ApiConfig } from "@/lib/apiClient";
 import { useGetUserInfo } from "@/hooks/useGetUserInfo";
-import { useAuth } from "@/lib/auth/useAuth";
 
 export default function useCoreApiService() {
   const queryClient = useQueryClient();
@@ -29,20 +27,17 @@ export default function useCoreApiService() {
   const CORE_QUERY_KEYS = {
     restApiBuilders: ["core", "restApiBuilders"] as const,
     restApiBuilderById: (id: number) => ["core", "restApiBuilder", id] as const,
+    soapApiBuilders: ["core", "soapApiBuilders"] as const,
+    soapApiBuilderById: (id: number) => ["core", "soapApiBuilder", id] as const,
   };
-  const { oidc_user } = useAuth();
 
-  const apiConfig: ApiConfig = {
-    auth_type: "Bearer",
-    auth_token: oidc_user?.access_token,
-  };
 
   const getRestApiBuilders = async (
     pagination: PaginationRequest = new PaginationRequest(),
   ) =>
     (
       await coreApi.get<
-        CoreApiDataResponse<PaginatedResponse<RestApiBuilderModel>>
+        ApiDataResponse<PaginatedResponse<RestApiBuilderModel>>
       >(
         coreAPIRoutes.builder.restApi,
 
@@ -52,14 +47,14 @@ export default function useCoreApiService() {
 
   const getRestApiBuilderById = async (id: number) =>
     (
-      await coreApi.get<CoreApiDataResponse<RestApiBuilderModel>>(
+      await coreApi.get<ApiDataResponse<RestApiBuilderModel>>(
         `${coreAPIRoutes.builder.restApi}/${id}`,
       )
     ).data;
 
   const addRestApiBuilder = async (payload: RestApiBuilderRequest) =>
     (
-      await coreApi.post<CoreApiDataResponse<RestApiBuilderModel>>(
+      await coreApi.post<ApiDataResponse<RestApiBuilderModel>>(
         coreAPIRoutes.builder.restApi,
         payload,
       )
@@ -73,7 +68,7 @@ export default function useCoreApiService() {
     payload: RestApiBuilderRequest;
   }) =>
     (
-      await coreApi.put<CoreApiDataResponse<RestApiBuilderModel>>(
+      await coreApi.put<ApiDataResponse<RestApiBuilderModel>>(
         `${coreAPIRoutes.builder.restApi}/${id}`,
         payload,
       )
@@ -81,7 +76,7 @@ export default function useCoreApiService() {
 
   const deleteRestApiBuilder = async (id: number) =>
     (
-      await coreApi.delete<CoreApiResponse>(
+      await coreApi.delete<ApiResponse>(
         `${coreAPIRoutes.builder.restApi}/${id}`,
       )
     ).data;
@@ -90,7 +85,7 @@ export default function useCoreApiService() {
     pagination?: PaginationRequest,
     options?: Omit<
       UseQueryOptions<
-        CoreApiDataResponse<PaginatedResponse<RestApiBuilderModel>>,
+        ApiDataResponse<PaginatedResponse<RestApiBuilderModel>>,
         Error
       >,
       "queryKey" | "queryFn"
@@ -105,7 +100,7 @@ export default function useCoreApiService() {
   const useGetRestApiBuilderById = (
     id: number,
     options?: Omit<
-      UseQueryOptions<CoreApiDataResponse<RestApiBuilderModel>, Error>,
+      UseQueryOptions<ApiDataResponse<RestApiBuilderModel>, Error>,
       "queryKey" | "queryFn"
     >,
   ) =>
@@ -151,11 +146,128 @@ export default function useCoreApiService() {
       },
     });
 
+  const getSoapApiBuilders = async (
+    pagination: PaginationRequest = new PaginationRequest(),
+  ) =>
+    (
+      await coreApi.get<
+        ApiDataResponse<PaginatedResponse<SoapApiBuilderModel>>
+      >(coreAPIRoutes.builder.soapApi, {
+        axios_config: { params: pagination },
+      })
+    ).data;
+
+  const getSoapApiBuilderById = async (id: number) =>
+    (
+      await coreApi.get<ApiDataResponse<SoapApiBuilderModel>>(
+        `${coreAPIRoutes.builder.soapApi}/${id}`,
+      )
+    ).data;
+
+  const addSoapApiBuilder = async (payload: SoapApiBuilderRequest) =>
+    (
+      await coreApi.post<ApiDataResponse<SoapApiBuilderModel>>(
+        coreAPIRoutes.builder.soapApi,
+        payload,
+      )
+    ).data;
+
+  const updateSoapApiBuilder = async ({
+    id,
+    payload,
+  }: {
+    id: number;
+    payload: SoapApiBuilderRequest;
+  }) =>
+    (
+      await coreApi.put<ApiDataResponse<SoapApiBuilderModel>>(
+        `${coreAPIRoutes.builder.soapApi}/${id}`,
+        payload,
+      )
+    ).data;
+
+  const deleteSoapApiBuilder = async (id: number) =>
+    (
+      await coreApi.delete<ApiResponse>(
+        `${coreAPIRoutes.builder.soapApi}/${id}`,
+      )
+    ).data;
+
+  const useGetSoapApiBuilders = (
+    pagination?: PaginationRequest,
+    options?: Omit<
+      UseQueryOptions<
+        ApiDataResponse<PaginatedResponse<SoapApiBuilderModel>>,
+        Error
+      >,
+      "queryKey" | "queryFn"
+    >,
+  ) =>
+    useQuery({
+      queryKey: [...CORE_QUERY_KEYS.soapApiBuilders, pagination],
+      queryFn: () => getSoapApiBuilders(pagination),
+      ...options,
+    });
+
+  const useGetSoapApiBuilderById = (
+    id: number,
+    options?: Omit<
+      UseQueryOptions<ApiDataResponse<SoapApiBuilderModel>, Error>,
+      "queryKey" | "queryFn"
+    >,
+  ) =>
+    useQuery({
+      queryKey: CORE_QUERY_KEYS.soapApiBuilderById(id),
+      queryFn: () => getSoapApiBuilderById(id),
+      enabled: !!id,
+      ...options,
+    });
+
+  const useAddSoapApiBuilder = () =>
+    useMutation({
+      mutationFn: addSoapApiBuilder,
+      onSuccess: () =>
+        queryClient.invalidateQueries({
+          queryKey: CORE_QUERY_KEYS.soapApiBuilders,
+        }),
+    });
+
+  const useUpdateSoapApiBuilder = () =>
+    useMutation({
+      mutationFn: updateSoapApiBuilder,
+      onSuccess: (_, variables) => {
+        queryClient.invalidateQueries({
+          queryKey: CORE_QUERY_KEYS.soapApiBuilders,
+        });
+        queryClient.invalidateQueries({
+          queryKey: CORE_QUERY_KEYS.soapApiBuilderById(variables.id),
+        });
+      },
+    });
+
+  const useDeleteSoapApiBuilder = () =>
+    useMutation({
+      mutationFn: deleteSoapApiBuilder,
+      onSuccess: (_, id) => {
+        queryClient.invalidateQueries({
+          queryKey: CORE_QUERY_KEYS.soapApiBuilders,
+        });
+        queryClient.invalidateQueries({
+          queryKey: CORE_QUERY_KEYS.soapApiBuilderById(id),
+        });
+      },
+    });
+
   return {
     useGetRestApiBuilders,
     useGetRestApiBuilderById,
     useAddRestApiBuilder,
     useUpdateRestApiBuilder,
     useDeleteRestApiBuilder,
+    useGetSoapApiBuilders,
+    useGetSoapApiBuilderById,
+    useAddSoapApiBuilder,
+    useUpdateSoapApiBuilder,
+    useDeleteSoapApiBuilder,
   };
 }

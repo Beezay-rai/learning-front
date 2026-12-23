@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useState, useSyncExternalStore, useCallback } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
     Alert,
     Box,
-    Button,
     Chip,
     Divider,
     IconButton,
@@ -21,96 +20,13 @@ import {
 } from "@mui/material";
 import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import SearchIcon from "@mui/icons-material/Search";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import NetworkCheckIcon from "@mui/icons-material/NetworkCheck";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import RefreshIcon from "@mui/icons-material/Refresh";
-import {
-    networkLogStore,
-    type NetworkLogEntry,
-} from "@/lib/networkLogStore";
-
-// ─── Types ────────────────────────────────────────────────────────────
-
-type MethodFilter = "ALL" | "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-type StatusFilter = "ALL" | "2xx" | "3xx" | "4xx" | "5xx" | "ERR";
-
-// ─── Helper fns ───────────────────────────────────────────────────────
-
-const METHOD_COLORS: Record<string, string> = {
-    GET: "#10b981",
-    POST: "#3b82f6",
-    PUT: "#f59e0b",
-    PATCH: "#8b5cf6",
-    DELETE: "#ef4444",
-    OPTIONS: "#64748b",
-    HEAD: "#64748b",
-};
-
-const SOURCE_COLORS: Record<string, string> = {
-    "Core API": "#6366f1",
-    "Identity Server": "#ec4899",
-    "Gateway API": "#06b6d4",
-    "Orchestrator API": "#f97316",
-};
-
-function statusColor(s: number | null): "success" | "warning" | "error" | "default" {
-    if (s === null) return "default";
-    if (s < 300) return "success";
-    if (s < 400) return "warning";
-    return "error";
-}
-
-function statusIcon(s: number | null) {
-    if (s === null) return <InfoOutlinedIcon fontSize="small" sx={{ color: "#94a3b8" }} />;
-    if (s < 300) return <CheckCircleOutlineIcon fontSize="small" sx={{ color: "#10b981" }} />;
-    if (s < 400) return <WarningAmberIcon fontSize="small" sx={{ color: "#f59e0b" }} />;
-    return <ErrorOutlineIcon fontSize="small" sx={{ color: "#ef4444" }} />;
-}
-
-function formatBytes(bytes: number | null): string {
-    if (bytes === null || bytes === 0) return "—";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-function formatDuration(ms: number | null): string {
-    if (ms === null) return "pending…";
-    if (ms < 1000) return `${Math.round(ms)} ms`;
-    return `${(ms / 1000).toFixed(2)} s`;
-}
-
-function formatTime(ts: number): string {
-    return new Date(ts).toLocaleTimeString("en-US", {
-        hour12: false,
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-    });
-}
-
-function tryPrettyJson(data: unknown): string {
-    if (data === null || data === undefined) return "";
-    if (typeof data === "string") {
-        try {
-            return JSON.stringify(JSON.parse(data), null, 2);
-        } catch {
-            return data;
-        }
-    }
-    try {
-        return JSON.stringify(data, null, 2);
-    } catch {
-        return String(data);
-    }
-}
+import { networkLogStore } from "@/lib/networkLogStore";
+import { MethodFilter, StatusFilter, METHOD_COLORS, SOURCE_COLORS, statusColor, statusIcon, formatBytes, formatDuration, formatTime, tryPrettyJson } from "@/lib/networkLogFormat";
+import { HeadersTable, CodeBlock } from "./LogDetailParts";
 
 // ─── Component ────────────────────────────────────────────────────────
 
@@ -696,154 +612,6 @@ export default function NetworkLogsPage() {
                     Copied to clipboard!
                 </Alert>
             )}
-        </Box>
-    );
-}
-
-// ─── Sub-components ───────────────────────────────────────────────────
-
-function HeadersTable({
-    headers,
-    onCopy,
-    label,
-    emptyMessage,
-}: {
-    headers: Record<string, string>;
-    onCopy: (text: string) => void;
-    label: string;
-    emptyMessage: string;
-}) {
-    const entries = Object.entries(headers);
-
-    if (entries.length === 0) {
-        return (
-            <Box p={3} display="flex" alignItems="center" justifyContent="center" height="100%">
-                <Typography variant="body2" color="text.secondary">{emptyMessage}</Typography>
-            </Box>
-        );
-    }
-
-    return (
-        <Box p={0}>
-            <Box
-                display="flex"
-                justifyContent="space-between"
-                alignItems="center"
-                px={2}
-                py={1}
-                bgcolor="action.hover"
-                borderBottom="1px solid"
-                borderColor="divider"
-            >
-                <Typography variant="caption" fontWeight={700} color="text.secondary">
-                    {label} ({entries.length})
-                </Typography>
-                <Tooltip title="Copy all as JSON">
-                    <IconButton size="small" onClick={() => onCopy(JSON.stringify(headers, null, 2))}>
-                        <ContentCopyIcon fontSize="small" />
-                    </IconButton>
-                </Tooltip>
-            </Box>
-            {entries.map(([key, value]) => (
-                <Box
-                    key={key}
-                    sx={{
-                        display: "grid",
-                        gridTemplateColumns: "200px 1fr",
-                        borderBottom: "1px solid",
-                        borderColor: "divider",
-                        "&:hover": { bgcolor: "action.hover" },
-                        transition: "background-color 0.15s",
-                    }}
-                >
-                    <Typography
-                        variant="caption"
-                        fontWeight={600}
-                        sx={{
-                            px: 2,
-                            py: 0.75,
-                            color: "primary.main",
-                            fontFamily: "'Fira Code', monospace",
-                            fontSize: "0.75rem",
-                            borderRight: "1px solid",
-                            borderColor: "divider",
-                            wordBreak: "break-all",
-                        }}
-                    >
-                        {key}
-                    </Typography>
-                    <Typography
-                        variant="caption"
-                        sx={{
-                            px: 2,
-                            py: 0.75,
-                            fontFamily: "'Fira Code', monospace",
-                            fontSize: "0.75rem",
-                            wordBreak: "break-all",
-                            color: "text.primary",
-                        }}
-                    >
-                        {value}
-                    </Typography>
-                </Box>
-            ))}
-        </Box>
-    );
-}
-
-function CodeBlock({
-    content,
-    onCopy,
-    emptyMessage,
-    isError,
-}: {
-    content: string;
-    onCopy: (text: string) => void;
-    emptyMessage: string;
-    isError?: boolean;
-}) {
-    if (!content) {
-        return (
-            <Box p={3} display="flex" alignItems="center" justifyContent="center" height="100%">
-                <Typography variant="body2" color="text.secondary">{emptyMessage}</Typography>
-            </Box>
-        );
-    }
-
-    return (
-        <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-            <Box
-                display="flex"
-                justifyContent="flex-end"
-                px={2}
-                py={0.5}
-                bgcolor="#0f172a"
-                borderBottom="1px solid #334155"
-            >
-                <Tooltip title="Copy">
-                    <IconButton size="small" onClick={() => onCopy(content)} sx={{ color: "#94a3b8" }}>
-                        <ContentCopyIcon fontSize="small" />
-                    </IconButton>
-                </Tooltip>
-            </Box>
-            <Box
-                component="pre"
-                sx={{
-                    flex: 1,
-                    m: 0,
-                    p: 2,
-                    bgcolor: "#1e293b",
-                    color: isError ? "#fca5a5" : "#e2e8f0",
-                    fontFamily: "'Fira Code', monospace",
-                    fontSize: "0.8rem",
-                    lineHeight: 1.7,
-                    overflow: "auto",
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-all",
-                }}
-            >
-                {content}
-            </Box>
         </Box>
     );
 }

@@ -1,72 +1,47 @@
 "use client";
 
-import { CircularProgress, Paper, Typography } from "@mui/material";
-import { toast } from "react-toastify";
-import { useParams, useRouter } from "next/navigation";
 import { routes } from "@/app/routes.generated";
 import { ApiUserRequest } from "@/services/apiServices/core/interface/apiUserModel";
 import ApiUserForm from "../../ApiUserForm";
-import NotFound from "@/app/not-found";
 import useOrchestratorApiService from "@/services/apiServices/orchestrator/useOrchestratorApiService";
+import EntityLoader from "@/components/ui/EntityLoader";
+import { useRouteId } from "@/hooks/useRouteId";
+import { useSubmitAndRedirect } from "@/hooks/useSubmitAndRedirect";
 
-export default function AddAppUser() {
-  const router = useRouter();
-
-  const params = useParams();
-  const idParam = params?.id;
-
-  const id = idParam ? Number(idParam) : 0;
+export default function EditApiUserPage() {
+  const id = useRouteId();
+  const listUrl = routes["(protected)"]["user-management"]["api-user"].index;
   const { useGetApiUserById, useUpdateApiUser } = useOrchestratorApiService();
+  const { data: user, isLoading } = useGetApiUserById(id);
+  const { mutateAsync, isPending } = useUpdateApiUser();
 
-  const { data: user, isLoading: restApiBuilderLoading } =
-    useGetApiUserById(id);
-
-  const { mutateAsync, isPending: isSubmitting } = useUpdateApiUser();
-
-  const onSubmit = async (data: ApiUserRequest) => {
-    try {
-      await mutateAsync(
-        {
-          id: id,
-          payload: data,
-        },
-        {
-          onSuccess: () => {
-            toast.success("Route Updated successfully!");
-            router.push(routes["(protected)"].proxy["rest-builder"].index);
-          },
-        },
-      );
-    } catch (err) {
-      console.error("Failed to add route:", err);
-      toast.error("Failed to Update route");
-    }
-  };
-
-  if (restApiBuilderLoading) return <CircularProgress></CircularProgress>;
-
-  if (user === undefined && !restApiBuilderLoading) {
-    return <NotFound />;
-  }
-
-  const defaultFormValue: ApiUserRequest | undefined = user?.data
-    ? {
-        name: user.data.name ?? "",
-        userName:
-          "userName" in user.data && typeof user.data.userName === "string"
-            ? user.data.userName
-            : "",
-        password: "",
-      }
-    : undefined;
+  const submit = useSubmitAndRedirect(mutateAsync, {
+    successMessage: "API user updated successfully!",
+    errorMessage: "Failed to update API user",
+    redirectTo: listUrl,
+  });
 
   return (
-      <ApiUserForm
-        onSubmit={onSubmit}
-        defaultValue={defaultFormValue}
-        loading={isSubmitting}
-        isAdd={false}
-        cancelUrl={routes["(protected)"]["user-management"]["api-user"].index}
-      />
+    <EntityLoader isLoading={isLoading} data={user?.data}>
+      {(apiUser) => {
+        const defaultValue: ApiUserRequest = {
+          name: apiUser.name ?? "",
+          userName:
+            "userName" in apiUser && typeof apiUser.userName === "string"
+              ? apiUser.userName
+              : "",
+          password: "",
+        };
+        return (
+          <ApiUserForm
+            onSubmit={(payload: ApiUserRequest) => submit({ id, payload })}
+            defaultValue={defaultValue}
+            loading={isPending}
+            isAdd={false}
+            cancelUrl={listUrl}
+          />
+        );
+      }}
+    </EntityLoader>
   );
 }

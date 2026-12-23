@@ -3,7 +3,7 @@ import TableRow from "@mui/material/TableRow";
 import Skeleton from "@mui/material/Skeleton";
 import TableCell from "@mui/material/TableCell";
 
-import range from "@/helpers/range";
+import range from "@/lib/utils/range";
 
 interface TableBodySkeletonProps {
   rowCount: number;

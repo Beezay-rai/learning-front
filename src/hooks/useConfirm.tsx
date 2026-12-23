@@ -1,4 +1,4 @@
-import ConfirmContext from "@/context/ConfirmContext";
+import ConfirmContext from "@/providers/ConfirmContext";
 import { useContext } from "react";
 
 const useConfirm = () => {

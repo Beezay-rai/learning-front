@@ -17,8 +17,7 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import TerminalIcon from "@mui/icons-material/Terminal";
-import CodeMirror from "@uiw/react-codemirror";
-import { vscodeDark } from "@uiw/codemirror-theme-vscode";
+import CodeEditor from "@/components/ui/CodeEditor";
 // Note: We don't have @codemirror/lang-csharp installed.
 // We'll use a generic setup for now.
 import axios from "axios";
@@ -200,10 +199,10 @@ export default function CSharpFiddlerPage() {
               borderColor: "#334155",
             }}
           >
-            <CodeMirror
+            <CodeEditor
               value={code}
               height="100%"
-              theme={vscodeDark}
+              theme="vscodeDark"
               onChange={(val) => setCode(val)}
               basicSetup={{
                 lineNumbers: true,

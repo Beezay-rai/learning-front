@@ -1,27 +1,19 @@
 "use client";
 
-import { Paper, Typography } from "@mui/material";
-import { toast } from "react-toastify";
-import { useRouter } from "next/navigation";
 import { routes } from "@/app/routes.generated";
-import ApiProductForm, { ApiProductRequest } from "../ApiProductForm";
+import { useSubmitAndRedirect } from "@/hooks/useSubmitAndRedirect";
 import useOrchestratorApiService from "@/services/apiServices/orchestrator/useOrchestratorApiService";
+import ApiProductForm from "../ApiProductForm";
 
 export default function AddProduct() {
-  const router = useRouter();
   const { useAddApiProduct } = useOrchestratorApiService();
   const { mutateAsync, isPending } = useAddApiProduct();
 
-  const submit = async (data: ApiProductRequest) => {
-    await mutateAsync(data, {
-      onSuccess: () => {
-        toast.success("Api Product created!");
-        router.push(routes["(protected)"]["product-management"]["api-product"].index);
-      },
-    });
-  };
+  const submit = useSubmitAndRedirect(mutateAsync, {
+    successMessage: "API product created successfully!",
+    errorMessage: "Failed to create API product",
+    redirectTo: routes["(protected)"]["product-management"]["api-product"].index,
+  });
 
-  return (
-      <ApiProductForm onSubmit={submit} loading={isPending} isAdd={true} />
-  );
+  return <ApiProductForm onSubmit={submit} loading={isPending} isAdd={true} />;
 }
