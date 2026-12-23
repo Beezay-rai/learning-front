@@ -134,7 +134,13 @@ export const routes = {
         }
       },
       "soap-builder": {
-        "index": "/proxy/soap-builder"
+        "index": "/proxy/soap-builder",
+        "add": {
+          "index": "/proxy/soap-builder/add"
+        },
+        "edit": {
+          "index": "/proxy/soap-builder/edit/"
+        }
       }
     },
     "sockets": {

@@ -8,11 +8,18 @@ import {
   Stack,
   Chip,
 } from "@mui/material";
+import dynamic from "next/dynamic";
 import { ArrowRight } from "lucide-react";
 import { colors } from "./theme";
-import { GatewayDiagram } from "./GatewayDiagram";
+import { signinRedirect } from "@/lib/auth/authService";
 
-export function Hero({ onLogin }: { onLogin: () => void }) {
+// React Flow is heavy and purely decorative here: load it after the page paints.
+const GatewayDiagram = dynamic(
+  () => import("./GatewayDiagram").then((m) => m.GatewayDiagram),
+  { ssr: false },
+);
+
+export function Hero() {
   return (
     <Container maxWidth="lg" sx={{ pt: { xs: 8, md: 12 }, pb: { xs: 6, md: 10 } }}>
       <Box
@@ -69,7 +76,7 @@ export function Hero({ onLogin }: { onLogin: () => void }) {
               variant="contained"
               size="large"
               endIcon={<ArrowRight size={16} />}
-              onClick={onLogin}
+              onClick={() => signinRedirect()}
               sx={{
                 bgcolor: colors.copper,
                 color: "#fff",
@@ -102,7 +109,17 @@ export function Hero({ onLogin }: { onLogin: () => void }) {
           </Stack>
         </Stack>
 
-        <GatewayDiagram />
+        <Box
+          sx={{
+            bgcolor: colors.surface,
+            border: `1px solid ${colors.border}`,
+            borderRadius: 3,
+            p: { xs: 1, md: 2 },
+            height: { xs: 320, md: 380 },
+          }}
+        >
+          <GatewayDiagram />
+        </Box>
       </Box>
     </Container>
   );

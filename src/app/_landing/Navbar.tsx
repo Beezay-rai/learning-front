@@ -10,6 +10,7 @@ import {
   Toolbar,
 } from "@mui/material";
 import { LogIn, Network } from "lucide-react";
+import { signinRedirect } from "@/lib/auth/authService";
 import { colors } from "./theme";
 
 export function NavLink({ href, children }: { href: string; children: ReactNode }) {
@@ -29,7 +30,7 @@ export function NavLink({ href, children }: { href: string; children: ReactNode 
   );
 }
 
-export function Navbar({ onLogin }: { onLogin: () => void }) {
+export function Navbar() {
   return (
     <AppBar
       position="sticky"
@@ -82,7 +83,7 @@ export function Navbar({ onLogin }: { onLogin: () => void }) {
         <Button
           variant="contained"
           startIcon={<LogIn size={16} />}
-          onClick={onLogin}
+          onClick={() => signinRedirect()}
           sx={{
             bgcolor: colors.copper,
             color: "#fff",

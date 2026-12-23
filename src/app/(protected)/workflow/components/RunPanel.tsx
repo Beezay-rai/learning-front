@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { Alert, Box, Button, Chip, Divider, IconButton, Stack, TextField, Typography } from "@mui/material";
 import { Play, Square, X } from "lucide-react";
-import CodeMirror from "@uiw/react-codemirror";
-import { json } from "@codemirror/lang-json";
+import CodeEditor from "@/components/ui/CodeEditor";
 import ExecutionHistory, { JsonBlock } from "./ExecutionHistory";
 import type { useWorkflowRunner } from "../lib/useWorkflowRunner";
 
@@ -82,10 +81,10 @@ export default function RunPanel({ runner, onStart, onClose }: RunPanelProps) {
           INPUT (JSON)
         </Typography>
         <Box sx={{ border: 1, borderColor: inputError ? "error.main" : "divider", borderRadius: 1 }}>
-          <CodeMirror
+          <CodeEditor
             value={inputText}
             height="130px"
-            extensions={[json()]}
+            language="json"
             onChange={setInputText}
             editable={!running}
             basicSetup={{ lineNumbers: false, foldGutter: false }}

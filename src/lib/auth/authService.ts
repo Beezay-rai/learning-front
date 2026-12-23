@@ -44,13 +44,21 @@ export async function getValidUser(): Promise<User | null> {
   const user = await userManager.getUser();
   if (user && !user.expired) return user;
   if (!user?.refresh_token) return null;
-  try {
-    return await userManager.signinSilent();
-  } catch {
-    await userManager.removeUser();
-    return null;
-  }
+  // Refresh tokens are one-time-use: share a single in-flight renew so parallel
+  // callers (AuthProvider + every API request) don't race and get invalid_grant.
+  renewing ??= userManager
+    .signinSilent()
+    .catch(async () => {
+      await userManager.removeUser();
+      return null;
+    })
+    .finally(() => {
+      renewing = null;
+    });
+  return renewing;
 }
+
+let renewing: Promise<User | null> | null = null;
 
 export async function getAccessToken(): Promise<string | null> {
   return (await getValidUser())?.access_token ?? null;

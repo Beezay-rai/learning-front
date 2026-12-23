@@ -1,7 +1,4 @@
-"use client";
-
 import { Box } from "@mui/material";
-import { signinRedirect } from "@/lib/auth/authService";
 import { display, body, mono, colors } from "./_landing/theme";
 import { Navbar } from "./_landing/Navbar";
 import { Hero } from "./_landing/Hero";
@@ -10,11 +7,8 @@ import { FeatureGrid } from "./_landing/FeatureGrid";
 import { HowItWorks } from "./_landing/HowItWorks";
 import { Footer } from "./_landing/Footer";
 
+// Server component: only the interactive pieces (Navbar, Hero) hydrate on the client.
 export default function HomePage() {
-  const handleLogin = () => {
-    signinRedirect();
-  };
-
   return (
     <Box
       className={`${display.variable} ${body.variable} ${mono.variable}`}
@@ -25,8 +19,8 @@ export default function HomePage() {
         fontFamily: "var(--font-body)",
       }}
     >
-      <Navbar onLogin={handleLogin} />
-      <Hero onLogin={handleLogin} />
+      <Navbar />
+      <Hero />
       <RoutePreview />
       <FeatureGrid />
       <HowItWorks />

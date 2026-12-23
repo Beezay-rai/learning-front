@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import AuthProvider from "@/providers/AuthProvider";
 import CommonProvider from "@/providers/CommonProvider";
 export const metadata: Metadata = {
@@ -15,9 +16,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="root">
-        <CommonProvider>
-          <AuthProvider>{children}</AuthProvider>
-        </CommonProvider>
+        {/* Collects MUI/Emotion styles during SSR so they ship in the HTML (no flash). */}
+        <AppRouterCacheProvider>
+          <CommonProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </CommonProvider>
+        </AppRouterCacheProvider>
       </body>
     </html>
   );

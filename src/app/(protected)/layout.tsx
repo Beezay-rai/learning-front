@@ -4,7 +4,6 @@ import { ToastContainer } from "react-toastify";
 import Breadcrumbs from "./components/layout/breadcrumb";
 import { Sidebar } from "./components/layout/SideBar";
 import { TopBar } from "./components/layout/topbar";
-import NetworkLogPanel from "./components/NetworkLogPanel";
 
 export default function ProtectedLayout({
   children,
@@ -12,33 +11,31 @@ export default function ProtectedLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <RequireAuth>
-      <MyQueryClientProvider>
-        <div className="flex h-screen">
-          <Sidebar />
-          <div className="flex flex-col flex-1 overflow-hidden">
-            <TopBar />
-            <main className="flex-1 overflow-auto transition-all duration-300">
-              <div className="p-6">
-                <Breadcrumbs />
-                {children}
-                <ToastContainer
-                  position="top-right"
-                  autoClose={3000}
-                  hideProgressBar={false}
-                  newestOnTop={false}
-                  closeOnClick
-                  rtl={false}
-                  pauseOnFocusLoss
-                  pauseOnHover
-                  limit={1}
-                />
-              </div>
-            </main>
-          </div>
+    <MyQueryClientProvider>
+      <div className="flex h-screen">
+        <Sidebar />
+        <div className="flex flex-col flex-1 overflow-hidden">
+          <TopBar />
+          <main className="flex-1 overflow-auto transition-all duration-300">
+            <div className="p-6">
+              <Breadcrumbs />
+              {/* Only the content waits for auth; the shell paints immediately. */}
+              <RequireAuth>{children}</RequireAuth>
+              <ToastContainer
+                position="top-right"
+                autoClose={3000}
+                hideProgressBar={false}
+                newestOnTop={false}
+                closeOnClick
+                rtl={false}
+                pauseOnFocusLoss
+                pauseOnHover
+                limit={1}
+              />
+            </div>
+          </main>
         </div>
-        {/* <NetworkLogPanel /> */}
-      </MyQueryClientProvider>
-    </RequireAuth>
+      </div>
+    </MyQueryClientProvider>
   );
 }

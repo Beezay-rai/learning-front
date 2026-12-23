@@ -23,16 +23,28 @@ export default function AuthProvider({
       if (isMounted) setUser(next);
     };
 
-    // Tries a silent renew when the stored token has expired.
-    getValidUser()
+    // Reads the stored session (sessionStorage, no network) and renders at once.
+    // An expired token that still has a refresh token is shown optimistically
+    // while the silent renew runs in the background; API calls get a fresh token
+    // via getAccessToken(), and a failed renew unloads the user (-> redirect).
+    const finishLoading = () => {
+      if (isMounted) setIsLoading(false);
+    };
+    userManager
+      .getUser()
+      .then((stored) => {
+        if (stored && (!stored.expired || stored.refresh_token)) {
+          update(stored);
+          finishLoading();
+        }
+        return stored && !stored.expired ? stored : getValidUser();
+      })
       .then(update)
       .catch((error) => {
         console.error("Error loading user:", error);
         update(null);
       })
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
-      });
+      .finally(finishLoading);
 
     const onUserLoaded = (loaded: User) => update(loaded);
     const onUserUnloaded = () => update(null);

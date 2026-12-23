@@ -14,8 +14,7 @@ import {
   Typography,
 } from "@mui/material";
 import { Play, Square, X } from "lucide-react";
-import CodeMirror from "@uiw/react-codemirror";
-import { json } from "@codemirror/lang-json";
+import CodeEditor from "@/components/ui/CodeEditor";
 import { useQueryClient } from "@tanstack/react-query";
 import { methodColorMap } from "@/common/constants/HttpMethodColor";
 import { getWorkflowById } from "@/services/apiServices/workflow/useWorkflowService";
@@ -177,10 +176,10 @@ export default function TryItPanel({ doc, method: resourceMethod, uriTemplate, o
             BODY
           </Typography>
           <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1 }}>
-            <CodeMirror
+            <CodeEditor
               value={bodyText}
               height="120px"
-              extensions={[json()]}
+              language="json"
               onChange={setBodyText}
               basicSetup={{ lineNumbers: false, foldGutter: false }}
             />

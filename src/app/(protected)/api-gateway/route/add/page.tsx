@@ -1,34 +1,19 @@
 "use client";
 
-import React from "react";
-import { Paper, Typography } from "@mui/material";
-import { useRouter } from "next/navigation";
-import { toast } from "react-toastify";
 import { routes } from "@/app/routes.generated";
-import { RouteRequest } from "@/services/apiServices/api-gateway/interfaces/route"; // You’ll define this interface
-import RouteForm from "../RouteForm";
+import { useSubmitAndRedirect } from "@/hooks/useSubmitAndRedirect";
 import useApiGatewayService from "@/services/apiServices/api-gateway/useApiGatewayService";
+import RouteForm from "../RouteForm";
+
 export default function AddRoutePage() {
-  const router = useRouter();
-
   const { useAddRoute } = useApiGatewayService();
-  const { mutateAsync, isPending: isSubmitting } = useAddRoute();
+  const { mutateAsync, isPending } = useAddRoute();
 
-  const onSubmit = async (data: RouteRequest) => {
-    try {
-      await mutateAsync(data, {
-        onSuccess: () => {
-          toast.success("Route created successfully!");
-          router.push(routes["(protected)"]["api-gateway"].route.index);
-        },
-      });
-    } catch (err) {
-      console.error("Failed to add route:", err);
-      toast.error("Failed to create route");
-    }
-  };
+  const submit = useSubmitAndRedirect(mutateAsync, {
+    successMessage: "Route created successfully!",
+    errorMessage: "Failed to create route",
+    redirectTo: routes["(protected)"]["api-gateway"].route.index,
+  });
 
-  return (
-      <RouteForm onSubmit={onSubmit} loading={isSubmitting}></RouteForm>
-  );
+  return <RouteForm onSubmit={submit} loading={isPending} />;
 }

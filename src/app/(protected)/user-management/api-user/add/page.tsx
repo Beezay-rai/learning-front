@@ -1,33 +1,22 @@
 "use client";
 
-import { Paper, Typography } from "@mui/material";
-import { toast } from "react-toastify";
-import { useRouter } from "next/navigation";
 import { routes } from "@/app/routes.generated";
-import { ApiUserRequest } from "@/services/apiServices/core/interface/apiUserModel";
-import ApiUserForm from "../ApiUserForm";
+import { useSubmitAndRedirect } from "@/hooks/useSubmitAndRedirect";
 import useOrchestratorApiService from "@/services/apiServices/orchestrator/useOrchestratorApiService";
+import ApiUserForm from "../ApiUserForm";
 
-export default function AddAppUser() {
-  const router = useRouter();
+export default function AddApiUser() {
   const { useAddApiUser } = useOrchestratorApiService();
   const { mutateAsync, isPending } = useAddApiUser();
+  const listUrl = routes["(protected)"]["user-management"]["api-user"].index;
 
-  const submit = async (data: ApiUserRequest) => {
-    await mutateAsync(data, {
-      onSuccess: () => {
-        toast.success("App User created!");
-        router.push(routes["(protected)"]["user-management"]["api-user"].index);
-      },
-    });
-  };
+  const submit = useSubmitAndRedirect(mutateAsync, {
+    successMessage: "API user created successfully!",
+    errorMessage: "Failed to create API user",
+    redirectTo: listUrl,
+  });
 
   return (
-      <ApiUserForm
-        onSubmit={submit}
-        loading={isPending}
-        isAdd={true}
-        cancelUrl={routes["(protected)"]["user-management"]["api-user"].index}
-      />
+    <ApiUserForm onSubmit={submit} loading={isPending} isAdd={true} cancelUrl={listUrl} />
   );
 }

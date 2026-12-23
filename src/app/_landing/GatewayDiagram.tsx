@@ -155,34 +155,25 @@ export const diagramEdges: Edge[] = [
   { id: "auth-service-b", source: "auth", target: "service-b", animated: true, style: { stroke: colors.teal, strokeWidth: 2 } },
 ];
 
+/** The diagram only; Hero renders the framed box around it (so it can be lazy-loaded). */
 export function GatewayDiagram() {
   return (
-    <Box
-      sx={{
-        bgcolor: colors.surface,
-        border: `1px solid ${colors.border}`,
-        borderRadius: 3,
-        p: { xs: 1, md: 2 },
-        height: { xs: 320, md: 380 },
-      }}
-    >
-      <ReactFlow
-        nodes={diagramNodes}
-        edges={diagramEdges}
-        nodeTypes={diagramNodeTypes}
-        fitView
-        fitViewOptions={{ padding: 0.25 }}
-        proOptions={{ hideAttribution: true }}
-        nodesDraggable
-        nodesConnectable={false}
-        elementsSelectable={false}
-        panOnDrag={false}
-        panOnScroll={false}
-        zoomOnScroll={false}
-        zoomOnPinch={false}
-        zoomOnDoubleClick={false}
-        preventScrolling={false}
-      />
-    </Box>
+    <ReactFlow
+      nodes={diagramNodes}
+      edges={diagramEdges}
+      nodeTypes={diagramNodeTypes}
+      fitView
+      fitViewOptions={{ padding: 0.25 }}
+      proOptions={{ hideAttribution: true }}
+      nodesDraggable
+      nodesConnectable={false}
+      elementsSelectable={false}
+      panOnDrag={false}
+      panOnScroll={false}
+      zoomOnScroll={false}
+      zoomOnPinch={false}
+      zoomOnDoubleClick={false}
+      preventScrolling={false}
+    />
   );
 }

@@ -33,10 +33,8 @@ import {
 import SendIcon from "@mui/icons-material/Send";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
-import CodeMirror from "@uiw/react-codemirror";
-import { json } from "@codemirror/lang-json";
-import { xml } from "@codemirror/lang-xml";
-import { oneDark } from "@codemirror/theme-one-dark";
+import CodeEditor from "@/components/ui/CodeEditor";
+import { formatXml } from "@/lib/utils/formatXml";
 import { KeyValuePair } from "@/common/types/keyValuePair";
 import {
   addKeyValuePair,
@@ -278,36 +276,6 @@ export default function RestBuilderForm({
   const formatJson = (raw: string) => {
     try {
       return JSON.stringify(JSON.parse(raw), null, 2);
-    } catch {
-      return raw;
-    }
-  };
-
-  const formatXml = (raw: string) => {
-    try {
-      const document = new DOMParser().parseFromString(raw, "application/xml");
-      if (document.querySelector("parsererror")) return raw;
-
-      let level = 0;
-      return new XMLSerializer()
-        .serializeToString(document)
-        .replace(/(>)(<)(\/*)/g, "$1\n$2$3")
-        .split("\n")
-        .map((line) => {
-          const trimmed = line.trim();
-          if (trimmed.startsWith("</")) level -= 1;
-          const formatted = `${"  ".repeat(Math.max(level, 0))}${trimmed}`;
-          if (
-            trimmed.startsWith("<") &&
-            !trimmed.startsWith("</") &&
-            !trimmed.startsWith("<?") &&
-            !trimmed.endsWith("/>")
-          ) {
-            level += 1;
-          }
-          return formatted;
-        })
-        .join("\n");
     } catch {
       return raw;
     }
@@ -841,11 +809,11 @@ export default function RestBuilderForm({
 
                 {bodyMode === "raw" ? (
                   <Stack spacing={1}>
-                    <CodeMirror
+                    <CodeEditor
                       value={body}
                       height="280px"
-                      extensions={rawType === "json" ? [json()] : rawType === "xml" ? [xml()] : []}
-                      theme={oneDark}
+                      language={rawType === "json" ? "json" : rawType === "xml" ? "xml" : undefined}
+                      theme="oneDark"
                       onChange={(val) => setBody(val)}
                     />
                   </Stack>
@@ -1111,11 +1079,11 @@ export default function RestBuilderForm({
                 </Grid>
 
                 <Paper variant="outlined" sx={{ p: 1, bgcolor: "#fff", mt: 1 }}>
-                  <CodeMirror
+                  <CodeEditor
                     value={formatJson(response.body)}
                     height="250px"
-                    extensions={[json()]}
-                    theme={oneDark}
+                    language="json"
+                    theme="oneDark"
                     readOnly
                   />
                 </Paper>

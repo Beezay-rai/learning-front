@@ -19,12 +19,7 @@ import {
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import CloseIcon from "@mui/icons-material/Close";
-import CodeMirror from "@uiw/react-codemirror";
-import { javascript } from "@codemirror/lang-javascript";
-import { css } from "@codemirror/lang-css";
-import { html } from "@codemirror/lang-html";
-import { json } from "@codemirror/lang-json";
-import { vscodeDark } from "@uiw/codemirror-theme-vscode";
+import CodeEditor, { type CodeLanguage } from "@/components/ui/CodeEditor";
 
 import { DEFAULT_FILES, buildTree, getFileIcon } from "./projectDefaults";
 import FileTree from "./FileTree";
@@ -35,14 +30,14 @@ function getExtension(name: string) {
     return (name.split(".").pop() ?? "").toLowerCase();
 }
 
-function getLang(path: string) {
+function getLang(path: string): CodeLanguage {
     const ext = getExtension(path);
     if (ext === "js" || ext === "jsx" || ext === "ts" || ext === "tsx")
-        return javascript({ jsx: true, typescript: ext === "ts" || ext === "tsx" });
-    if (ext === "css") return css();
-    if (ext === "html") return html();
-    if (ext === "json") return json();
-    return javascript({ jsx: true });
+        return ext === "ts" || ext === "tsx" ? "typescript" : "javascript";
+    if (ext === "css") return "css";
+    if (ext === "html") return "html";
+    if (ext === "json") return "json";
+    return "javascript";
 }
 
 // ---- Dialog for naming ----
@@ -247,7 +242,7 @@ export default function CodeEditorPage() {
 
     // ─── Preview-only files not shown in editor ───
     const currentContent = activeTab ? (files[activeTab] ?? "") : "";
-    const currentLang = activeTab ? getLang(activeTab) : javascript({ jsx: true });
+    const currentLang = activeTab ? getLang(activeTab) : "javascript";
 
     return (
         <Box display="flex" flexDirection="column" height="calc(100vh - 110px)" gap={1.5}>
@@ -392,12 +387,12 @@ export default function CodeEditorPage() {
 
                             {/* CodeMirror editor */}
                             <Box flex={1} overflow="auto">
-                                <CodeMirror
+                                <CodeEditor
                                     key={activeTab}
                                     value={currentContent}
                                     height="100%"
-                                    theme={vscodeDark}
-                                    extensions={[currentLang]}
+                                    theme="vscodeDark"
+                                    language={currentLang}
                                     onChange={(val) => handleChange(activeTab, val)}
                                     basicSetup={{
                                         lineNumbers: true,

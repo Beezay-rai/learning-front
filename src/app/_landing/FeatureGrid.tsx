@@ -1,5 +1,3 @@
-"use client";
-
 import { Box, Container, Typography, Stack } from "@mui/material";
 import { colors } from "./theme";
 import { features } from "./content";
